@@ -1,0 +1,23 @@
+# Flutter / Dart
+.dart_tool/
+build/
+*.iml
+.idea/
+
+# Private build input — NOT part of the open-source release
+native/zsbtapi/secrets.json
+
+# Internal development docs (制作/维护笔记，不开源)
+docs/MAINTENANCE.md
+
+# Logs
+*.log
+
+# Generated obfuscated data (build-time artifacts; regenerate via build.sh)
+native/zsbtapi/secrets.inc
+android/app/src/main/cpp/secrets.inc
+android/app/src/main/cpp/f0.cpp
+android/app/src/main/cpp/CMakeLists.txt
+# Broken template test (references removed MyApp) & generated plugin state
+test/widget_test.dart
+.flutter-plugins-dependencies
