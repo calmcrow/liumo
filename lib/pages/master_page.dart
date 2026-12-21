@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import '../core/remote_api.dart';
+
 import '../core/app_state.dart';
+import '../core/remote_api.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
 import '../widgets/common.dart';
@@ -71,7 +72,9 @@ class _MasterPageState extends State<MasterPage> {
                 child: groups.isEmpty
                     ? const Center(child: Text('暂无书家数据'))
                     : TabBarView(
-                        children: groups.map((g) => _authorGrid(g.authors)).toList(),
+                        children: groups
+                            .map((g) => _authorGrid(g.authors))
+                            .toList(),
                       ),
               ),
             ],
@@ -99,9 +102,15 @@ class _MasterPageState extends State<MasterPage> {
             final a = authors[i];
             final active = _selected?.id == a.id && _selected?.name == a.name;
             return InkWell(
-              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                builder: (_) => AuthorRubbingsPage(authorName: a.name, authorId: a.id),
-              )),
+              onTap: () {
+                setState(() => _selected = a);
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) =>
+                        AuthorRubbingsPage(authorName: a.name, authorId: a.id),
+                  ),
+                );
+              },
               child: Container(
                 decoration: BoxDecoration(
                   color: Colors.white,
@@ -118,11 +127,19 @@ class _MasterPageState extends State<MasterPage> {
                     CircleAvatar(
                       radius: 26,
                       backgroundColor: const Color(0xFFEFE8DA),
-                      child: Text(a.name.substring(0, 1),
-                          style: const TextStyle(color: AppTheme.goldDark, fontSize: 20)),
+                      child: Text(
+                        a.name.isNotEmpty ? a.name.substring(0, 1) : '师',
+                        style: const TextStyle(
+                          color: AppTheme.goldDark,
+                          fontSize: 20,
+                        ),
+                      ),
                     ),
                     const SizedBox(height: 6),
-                    Text(a.name, style: const TextStyle(fontSize: 12, color: AppTheme.ink)),
+                    Text(
+                      a.name,
+                      style: const TextStyle(fontSize: 12, color: AppTheme.ink),
+                    ),
                   ],
                 ),
               ),
@@ -141,8 +158,10 @@ class _MasterPageState extends State<MasterPage> {
     if (selected == null) {
       return const Padding(
         padding: EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-        child: Text('请先在上方选择一位书家',
-            style: TextStyle(color: AppTheme.inkLight, fontSize: 13)),
+        child: Text(
+          '请先在上方选择一位书家',
+          style: TextStyle(color: AppTheme.inkLight, fontSize: 13),
+        ),
       );
     }
     return AsyncView<RubbingPage>(
@@ -151,13 +170,18 @@ class _MasterPageState extends State<MasterPage> {
       builder: (page) {
         // 按作者名匹配；原帖字段偶有 ahthor_name 拼写，模型已兼容。
         final matched = page.items
-            .where((r) => r.author == selected.name || r.author.contains(selected.name))
+            .where(
+              (r) =>
+                  r.author == selected.name || r.author.contains(selected.name),
+            )
             .toList();
         if (matched.isEmpty) {
           return Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-            child: Text('精选列表中暂无「${selected.name}」的碑帖，可在碑帖 Tab 继续浏览。',
-                style: const TextStyle(color: AppTheme.inkLight, fontSize: 13)),
+            child: Text(
+              '精选列表中暂无「${selected.name}」的碑帖，可在碑帖 Tab 继续浏览。',
+              style: const TextStyle(color: AppTheme.inkLight, fontSize: 13),
+            ),
           );
         }
         return _masterRubbingList(matched, selected.name);
@@ -171,110 +195,140 @@ class _MasterPageState extends State<MasterPage> {
       physics: const NeverScrollableScrollPhysics(),
       padding: const EdgeInsets.symmetric(horizontal: 16),
       itemCount: list.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 10),
+      separatorBuilder: (_, _) => const SizedBox(height: 10),
       itemBuilder: (context, i) {
         final r = list[i];
         return InkWell(
           onTap: () => _openBrowse(r),
           borderRadius: BorderRadius.circular(14),
           child: Container(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: Colors.grey.shade200),
-          ),
-          padding: const EdgeInsets.all(10),
-          child: Row(
-            children: <Widget>[
-              RubbingImage(url: ApiClient.imageUrl(r.pic), width: 78, height: 92, radius: 8),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(r.title,
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.ink)),
-                    const SizedBox(height: 4),
-                    Text(r.author.isEmpty ? authorName : r.author,
-                        style: const TextStyle(fontSize: 13, color: AppTheme.inkLight)),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: <Widget>[
-                        if (r.wordCount > 0)
-                          _round('单字', () => _openBrowse(r)),
-                        if (r.hasVideo > 0)
-                          _round('示范', () => _openVideo(r)),
-                        if (r.wordCount == 0 && r.hasVideo == 0)
-                          const Text('暂无单字和示范',
-                              style: TextStyle(
-                                  fontSize: 12, color: AppTheme.inkLight)),
-                      ],
-                    ),
-                  ],
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: Colors.grey.shade200),
+            ),
+            padding: const EdgeInsets.all(10),
+            child: Row(
+              children: <Widget>[
+                RubbingImage(
+                  url: ApiClient.imageUrl(r.pic),
+                  width: 78,
+                  height: 92,
+                  radius: 8,
                 ),
-              ),
-            ],
-          ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        r.title,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.ink,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        r.author.isEmpty ? authorName : r.author,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: AppTheme.inkLight,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: <Widget>[
+                          if (r.wordCount > 0)
+                            Padding(
+                              padding: const EdgeInsets.only(right: 10),
+                              child: RoundAction(
+                                label: '单字',
+                                onTap: () => _openBrowse(r),
+                              ),
+                            ),
+                          if (r.hasVideo > 0)
+                            Padding(
+                              padding: const EdgeInsets.only(right: 10),
+                              child: RoundAction(
+                                label: '示范',
+                                onTap: () => _openVideo(r),
+                              ),
+                            ),
+                          if (r.wordCount == 0 && r.hasVideo == 0)
+                            const Text(
+                              '暂无单字和示范',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AppTheme.inkLight,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         );
       },
     );
   }
 
-  Widget _round(String label, VoidCallback onTap) => Padding(
-        padding: const EdgeInsets.only(right: 10),
-        child: GestureDetector(
-          onTap: onTap,
-          child: Container(
-            width: 52,
-            height: 52,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(color: AppTheme.gold.withOpacity(0.6)),
-              color: Colors.white,
-            ),
-            child: Text(label, style: const TextStyle(fontSize: 13, color: AppTheme.ink)),
-          ),
-        ),
-      );
-
   void _openBrowse(Rubbing r) {
     // A card click always opens the whole rubbing, never the word grid.
-    Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => RubbingBrowsePage(rubbingId: r.id, title: r.title),
-    ));
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => RubbingBrowsePage(rubbingId: r.id, title: r.title),
+      ),
+    );
   }
 
   void _openVideo(Rubbing r) {
+    late final BuildContext dialogContext;
     showDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => const Center(child: LoadingIndicator()),
+      builder: (context) {
+        dialogContext = context;
+        return const Center(child: AppLoadingIndicator());
+      },
     );
-    final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
     final repo = context.read<AppState>().repo;
-    repo.words(r.id).then((list) {
-      navigator.pop();
-      if (list.isEmpty) {
-        messenger.showSnackBar(
-          const SnackBar(content: Text('该碑帖暂无单字')),
-        );
-        return;
+    void closeLoading() {
+      if (dialogContext.mounted &&
+          ModalRoute.of(dialogContext)?.isCurrent == true) {
+        Navigator.of(dialogContext).pop();
       }
-      final w = list.first;
-      if (!mounted) return;
-      Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => VideoPlayerPage(
-          rubbingId: r.id.toString(),
-          wordsId: w.wid.toString(),
-          word: w.word,
-          repo: repo,
-        ),
-      ));
-    }).catchError((_) {
-      navigator.pop();
-    });
+    }
+
+    repo
+        .words(r.id)
+        .then((list) {
+          if (!mounted) return;
+          closeLoading();
+          if (list.isEmpty) {
+            ScaffoldMessenger.of(context)
+                .showSnackBar(const SnackBar(content: Text('该碑帖暂无单字')));
+            return;
+          }
+          final w = list.first;
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => VideoPlayerPage(
+                rubbingId: r.id.toString(),
+                wordsId: w.wid.toString(),
+                word: w.word,
+                repo: repo,
+              ),
+            ),
+          );
+        })
+        .catchError((_) {
+          if (!mounted) return;
+          closeLoading();
+        });
   }
 }

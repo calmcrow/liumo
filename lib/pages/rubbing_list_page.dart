@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../core/remote_api.dart';
 import '../core/theme.dart';
 import '../data/repository.dart';
@@ -39,11 +40,11 @@ class _RubbingListPageState extends State<RubbingListPage> {
   }
 
   Future<RubbingPage> _load(int pageNo) => widget.repo.sortContent(
-        page: pageNo,
-        type: widget.type,
-        id: widget.id,
-        perPage: _perPage,
-      );
+    page: pageNo,
+    type: widget.type,
+    id: widget.id,
+    perPage: _perPage,
+  );
 
   void _refresh() => setState(() => _page = _load(_pageNo));
 
@@ -64,29 +65,49 @@ class _RubbingListPageState extends State<RubbingListPage> {
         future: _page,
         builder: (context, snap) {
           if (snap.connectionState == ConnectionState.waiting) {
-            return const LoadingIndicator();
+            return const AppLoadingIndicator();
           }
           if (snap.hasError || !snap.hasData) {
             return Center(
-              child: Column(mainAxisSize: MainAxisSize.min, children: <Widget>[
-                const Icon(Icons.cloud_off, size: 40, color: AppTheme.inkLight),
-                const SizedBox(height: 12),
-                Text('加载失败：${snap.error}',
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  const Icon(
+                    Icons.cloud_off,
+                    size: 40,
+                    color: AppTheme.inkLight,
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    '加载失败：${snap.error}',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 13, color: AppTheme.inkLight)),
-                TextButton(onPressed: _refresh, child: const Text('重试')),
-              ]),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: AppTheme.inkLight,
+                    ),
+                  ),
+                  TextButton(onPressed: _refresh, child: const Text('重试')),
+                ],
+              ),
             );
           }
           final data = snap.data!;
           return Column(
             children: <Widget>[
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 6,
+                ),
                 child: Row(
                   children: <Widget>[
-                    Text('共 ${data.total} 本 · 第 ${data.currentPage} 页',
-                        style: const TextStyle(fontSize: 12, color: AppTheme.inkLight)),
+                    Text(
+                      '共 ${data.total} 本 · 第 ${data.currentPage} 页',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppTheme.inkLight,
+                      ),
+                    ),
                     const Spacer(),
                     IconButton(
                       icon: const Icon(Icons.chevron_left),
@@ -122,18 +143,32 @@ class _RubbingListPageState extends State<RubbingListPage> {
                   itemBuilder: (context, i) {
                     final r = data.items[i];
                     return InkWell(
-                      onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                        builder: (_) => RubbingBrowsePage(rubbingId: r.id, title: r.title),
-                      )),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => RubbingBrowsePage(
+                            rubbingId: r.id,
+                            title: r.title,
+                          ),
+                        ),
+                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
-                          RubbingImage(url: ApiClient.imageUrl(r.pic), width: 110, height: 110),
+                          RubbingImage(
+                            url: ApiClient.imageUrl(r.pic),
+                            width: 110,
+                            height: 110,
+                          ),
                           const SizedBox(height: 4),
-                          Text(r.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 12, color: AppTheme.ink)),
+                          Text(
+                            r.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppTheme.ink,
+                            ),
+                          ),
                         ],
                       ),
                     );

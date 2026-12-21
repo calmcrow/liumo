@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+
 import '../core/app_state.dart';
 import '../core/remote_api.dart';
 import '../core/theme.dart';
@@ -86,12 +87,18 @@ class _ImprintRollPageState extends State<ImprintRollPage> {
                           width: 66,
                           height: 90,
                           child: RubbingImage(
-                              url: ApiClient.imageUrl(_urlAt(i)), radius: 4),
+                            url: ApiClient.imageUrl(_urlAt(i)),
+                            radius: 4,
+                          ),
                         ),
                         const SizedBox(height: 4),
-                        Text('${i + 1}',
-                            style: const TextStyle(
-                                fontSize: 12, color: AppTheme.ink)),
+                        Text(
+                          '${i + 1}',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppTheme.ink,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -121,7 +128,8 @@ class _ImprintRollPageState extends State<ImprintRollPage> {
         builder: (urls) {
           if (urls.isEmpty) {
             return const Center(
-                child: Text('暂无内容', style: TextStyle(color: AppTheme.inkLight)));
+              child: Text('暂无内容', style: TextStyle(color: AppTheme.inkLight)),
+            );
           }
           _cachedUrls = urls;
           return Stack(
@@ -139,11 +147,14 @@ class _ImprintRollPageState extends State<ImprintRollPage> {
                         fit: BoxFit.contain,
                         loadingBuilder: (context, child, progress) =>
                             progress == null
-                                ? child
-                                : const Center(child: LoadingIndicator()),
-                        errorBuilder: (_, __, ___) => const Center(
-                          child: Icon(Icons.broken_image,
-                              size: 48, color: AppTheme.inkLight),
+                            ? child
+                            : const Center(child: AppLoadingIndicator()),
+                        errorBuilder: (_, _, _) => const Center(
+                          child: Icon(
+                            Icons.broken_image,
+                            size: 48,
+                            color: AppTheme.inkLight,
+                          ),
                         ),
                       ),
                     ),
@@ -154,15 +165,18 @@ class _ImprintRollPageState extends State<ImprintRollPage> {
                 top: 8,
                 right: 12,
                 child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.black45,
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Text('${_currentPage + 1} / ${urls.length}',
-                      style:
-                          const TextStyle(fontSize: 12, color: Colors.white)),
+                  child: Text(
+                    '${_currentPage + 1} / ${urls.length}',
+                    style: const TextStyle(fontSize: 12, color: Colors.white),
+                  ),
                 ),
               ),
               Positioned(

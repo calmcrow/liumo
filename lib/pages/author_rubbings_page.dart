@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import '../core/remote_api.dart';
+
 import '../core/app_state.dart';
+import '../core/remote_api.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
 import '../widgets/common.dart';
@@ -13,7 +14,11 @@ import 'video_player_page.dart';
 /// 单个书家的碑帖列表页。
 /// 点击碑帖卡片进碑帖详情；「单字」进单字网格；「示范」进视频。
 class AuthorRubbingsPage extends StatefulWidget {
-  const AuthorRubbingsPage({super.key, required this.authorName, this.authorId = 0});
+  const AuthorRubbingsPage({
+    super.key,
+    required this.authorName,
+    this.authorId = 0,
+  });
   final String authorName;
   final int authorId;
 
@@ -43,35 +48,53 @@ class _AuthorRubbingsPageState extends State<AuthorRubbingsPage> {
   void _reload() => setState(_load);
 
   void _openBrowse(Rubbing r) {
-    Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => RubbingBrowsePage(rubbingId: r.id, title: r.title),
-    ));
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => RubbingBrowsePage(rubbingId: r.id, title: r.title),
+      ),
+    );
   }
 
   void _openVideo(Rubbing r) {
+    late final BuildContext dialogContext;
     showDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => const Center(child: LoadingIndicator()),
+      builder: (context) {
+        dialogContext = context;
+        return const Center(child: AppLoadingIndicator());
+      },
     );
-    final navigator = Navigator.of(context);
     final repo = context.read<AppState>().repo;
-    repo.words(r.id).then((list) {
-      navigator.pop();
-      if (list.isEmpty) return;
-      final w = list.first;
-      if (!mounted) return;
-      Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => VideoPlayerPage(
-          rubbingId: r.id.toString(),
-          wordsId: w.wid.toString(),
-          word: w.word,
-          repo: repo,
-        ),
-      ));
-    }).catchError((_) {
-      navigator.pop();
-    });
+    void closeLoading() {
+      if (dialogContext.mounted &&
+          ModalRoute.of(dialogContext)?.isCurrent == true) {
+        Navigator.of(dialogContext).pop();
+      }
+    }
+
+    repo
+        .words(r.id)
+        .then((list) {
+          if (!mounted) return;
+          closeLoading();
+          if (list.isEmpty) return;
+          final w = list.first;
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => VideoPlayerPage(
+                rubbingId: r.id.toString(),
+                wordsId: w.wid.toString(),
+                word: w.word,
+                repo: repo,
+              ),
+            ),
+          );
+        })
+        .catchError((_) {
+          if (!mounted) return;
+          closeLoading();
+        });
   }
 
   @override
@@ -85,19 +108,24 @@ class _AuthorRubbingsPageState extends State<AuthorRubbingsPage> {
           final matched = widget.authorId > 0
               ? items
               : items
-                  .where((r) =>
-                      r.author == widget.authorName || r.author.contains(widget.authorName))
-                  .toList();
+                    .where(
+                      (r) =>
+                          r.author == widget.authorName ||
+                          r.author.contains(widget.authorName),
+                    )
+                    .toList();
           if (matched.isEmpty) {
             return Center(
-              child: Text('暂无「${widget.authorName}」的碑帖',
-                  style: const TextStyle(color: AppTheme.inkLight, fontSize: 13)),
+              child: Text(
+                '暂无「${widget.authorName}」的碑帖',
+                style: const TextStyle(color: AppTheme.inkLight, fontSize: 13),
+              ),
             );
           }
           return ListView.separated(
             padding: const EdgeInsets.all(16),
             itemCount: matched.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 10),
+            separatorBuilder: (_, _) => const SizedBox(height: 10),
             itemBuilder: (context, i) {
               final r = matched[i];
               return InkWell(
@@ -112,28 +140,60 @@ class _AuthorRubbingsPageState extends State<AuthorRubbingsPage> {
                   padding: const EdgeInsets.all(10),
                   child: Row(
                     children: <Widget>[
-                      RubbingImage(url: ApiClient.imageUrl(r.pic), width: 78, height: 92, radius: 8),
+                      RubbingImage(
+                        url: ApiClient.imageUrl(r.pic),
+                        width: 78,
+                        height: 92,
+                        radius: 8,
+                      ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
-                            Text(r.title,
-                                style: const TextStyle(
-                                    fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.ink)),
+                            Text(
+                              r.title,
+                              style: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                                color: AppTheme.ink,
+                              ),
+                            ),
                             const SizedBox(height: 4),
-                            Text(r.author.isEmpty ? widget.authorName : r.author,
-                                style: const TextStyle(fontSize: 13, color: AppTheme.inkLight)),
+                            Text(
+                              r.author.isEmpty ? widget.authorName : r.author,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: AppTheme.inkLight,
+                              ),
+                            ),
                             const SizedBox(height: 10),
                             Row(
                               children: <Widget>[
                                 if (r.wordCount > 0)
-                                  _round('单字', () => _openBrowse(r)),
-                                if (r.hasVideo > 0) _round('示范', () => _openVideo(r)),
+                                  Padding(
+                                    padding: const EdgeInsets.only(right: 10),
+                                    child: RoundAction(
+                                      label: '单字',
+                                      onTap: () => _openBrowse(r),
+                                    ),
+                                  ),
+                                if (r.hasVideo > 0)
+                                  Padding(
+                                    padding: const EdgeInsets.only(right: 10),
+                                    child: RoundAction(
+                                      label: '示范',
+                                      onTap: () => _openVideo(r),
+                                    ),
+                                  ),
                                 if (r.wordCount == 0 && r.hasVideo == 0)
-                                  const Text('暂无可浏览内容',
-                                      style: TextStyle(
-                                          fontSize: 12, color: AppTheme.inkLight)),
+                                  const Text(
+                                    '暂无可浏览内容',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: AppTheme.inkLight,
+                                    ),
+                                  ),
                               ],
                             ),
                           ],
@@ -149,22 +209,4 @@ class _AuthorRubbingsPageState extends State<AuthorRubbingsPage> {
       ),
     );
   }
-
-  Widget _round(String label, VoidCallback onTap) => Padding(
-        padding: const EdgeInsets.only(right: 10),
-        child: GestureDetector(
-          onTap: onTap,
-          child: Container(
-            width: 52,
-            height: 52,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(color: AppTheme.gold.withOpacity(0.6)),
-              color: Colors.white,
-            ),
-            child: Text(label, style: const TextStyle(fontSize: 13, color: AppTheme.ink)),
-          ),
-        ),
-      );
 }

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+
 import '../../core/app_state.dart';
 import '../../core/theme.dart';
 import '../../data/static_data.dart';
@@ -38,7 +39,10 @@ class _JiziPageState extends State<JiziPage> {
   }
 
   void _clearPunctuation() {
-    final cleaned = _text.text.replaceAll(RegExp(r'''[.,!?;:，。！？；：、"'\n\r]'''), '');
+    final cleaned = _text.text.replaceAll(
+      RegExp(r'''[.,!?;:，。！？；：、"'\n\r]'''),
+      '',
+    );
     _text.text = cleaned;
   }
 
@@ -54,19 +58,22 @@ class _JiziPageState extends State<JiziPage> {
   void _generate() {
     final input = _text.text.replaceAll(RegExp(r'\s'), '').trim();
     if (input.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('请先输入要集字的内容')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('请先输入要集字的内容')));
       return;
     }
-    Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => JiziResultPage(
-        text: input,
-        script: _script,
-        category: _category,
-        repo: context.read<AppState>().repo,
-      ),
-    )).then((_) => _reloadWorks());
+    Navigator.of(context)
+        .push(
+          MaterialPageRoute<void>(
+            builder: (_) => JiziResultPage(
+              text: input,
+              script: _script,
+              category: _category,
+              repo: context.read<AppState>().repo,
+            ),
+          ),
+        )
+        .then((_) => _reloadWorks());
   }
 
   @override
@@ -98,12 +105,21 @@ class _JiziPageState extends State<JiziPage> {
                   border: InputBorder.none,
                   counterText: '',
                 ),
-                style: const TextStyle(fontSize: 17, height: 1.6, color: AppTheme.ink),
+                style: const TextStyle(
+                  fontSize: 17,
+                  height: 1.6,
+                  color: AppTheme.ink,
+                ),
               ),
               Align(
                 alignment: Alignment.centerRight,
-                child: Text('${_text.text.length}/200',
-                    style: const TextStyle(color: AppTheme.inkLight, fontSize: 12)),
+                child: Text(
+                  '${_text.text.length}/200',
+                  style: const TextStyle(
+                    color: AppTheme.inkLight,
+                    fontSize: 12,
+                  ),
+                ),
               ),
             ],
           ),
@@ -124,7 +140,9 @@ class _JiziPageState extends State<JiziPage> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppTheme.gold,
                     foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                     padding: const EdgeInsets.symmetric(vertical: 12),
                   ),
                   child: const Text('生成集字', style: TextStyle(fontSize: 13)),
@@ -140,15 +158,17 @@ class _JiziPageState extends State<JiziPage> {
   }
 
   Widget _smallButton(String label, VoidCallback onTap) => OutlinedButton(
-        onPressed: onTap,
-        style: OutlinedButton.styleFrom(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-          side: BorderSide(color: Colors.grey.shade200),
-          padding: const EdgeInsets.symmetric(vertical: 12),
-        ),
-        child: Text(label,
-            style: const TextStyle(fontSize: 12, color: AppTheme.ink)),
-      );
+    onPressed: onTap,
+    style: OutlinedButton.styleFrom(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      side: BorderSide(color: Colors.grey.shade200),
+      padding: const EdgeInsets.symmetric(vertical: 12),
+    ),
+    child: Text(
+      label,
+      style: const TextStyle(fontSize: 12, color: AppTheme.ink),
+    ),
+  );
 
   Widget _worksGrid() {
     if (_works.isEmpty) {
@@ -210,7 +230,10 @@ class _JiziPageState extends State<JiziPage> {
                 children: <Widget>[
                   Icon(Icons.add, color: AppTheme.goldDark),
                   SizedBox(height: 6),
-                  Text('新建集字', style: TextStyle(fontSize: 12, color: AppTheme.inkLight)),
+                  Text(
+                    '新建集字',
+                    style: TextStyle(fontSize: 12, color: AppTheme.inkLight),
+                  ),
                 ],
               ),
             ),
@@ -235,7 +258,10 @@ class _JiziPageState extends State<JiziPage> {
                   child: GridView.count(
                     crossAxisCount: 3,
                     physics: const NeverScrollableScrollPhysics(),
-                    children: w.imageUrls.take(9).map((url) => RubbingImage(url: url, radius: 4)).toList(),
+                    children: w.imageUrls
+                        .take(9)
+                        .map((url) => RubbingImage(url: url, radius: 4))
+                        .toList(),
                   ),
                 ),
                 Text(

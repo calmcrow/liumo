@@ -10,8 +10,8 @@
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/calmcrow/liumo?include_prereleases&logo=github)](https://github.com/calmcrow/liumo/releases)
 [![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20Android-lightgrey)](#-平台支持)
-[![Flutter](https://img.shields.io/badge/Flutter-3.5+-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
-[![Code Style](https://img.shields.io/badge/analyze-0%20errors-brightgreen)](#-开发)
+[![Flutter](https://img.shields.io/badge/Flutter-3.50+-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
+[![CI](https://github.com/calmcrow/liumo/actions/workflows/ci.yml/badge.svg)](https://github.com/calmcrow/liumo/actions/workflows/ci.yml)
 
 古人的笔墨留在碑帖之中，今人的笔墨留在纸上。
 以墨为媒，连接古今——让每一笔都有来处，让每一字都有回响。
@@ -67,22 +67,23 @@
 | 平台 | 状态 | 产物 |
 |------|------|------|
 | Linux (x64) | ✅ 完整支持 | `build/linux/x64/release/bundle/` |
-| Android (arm64) | ✅ 完整支持 | `build/app/outputs/flutter-apk/app-release.apk` |
+| Android | ✅ 完整支持 | `build/app/outputs/flutter-apk/app-release.apk` |
 | Windows / macOS / iOS | 🚧 未配置 | — |
 
 ## 🚀 快速开始
 
 ### 环境要求
 
-- Flutter 3.5+（含对应平台工具链）
+- Flutter 3.50+ / Dart 3.14+（含对应平台工具链）
 - Linux 桌面：GTK 3 开发头文件、clang/cmake/ninja
 - Android：NDK（r28+）、CMake 3.22+
-- C++ 编译器需支持 **C++26**（GCC 14+ / Clang 18+）
+- C++ 编译器需支持 **C++20**（GCC 10+ / Clang 10+）
 
 ### 构建
 
 ```bash
 # 1. 编写私有配置 native/zsbtapi/secrets.json（见下文「配置文件」）
+flutter pub get
 
 # 2. 生成混淆配置头
 ./native/zsbtapi/build.sh
@@ -94,6 +95,8 @@ flutter build linux --release
 # 4. Android
 flutter build apk --release
 ```
+
+Android release 必须使用本机 `android/key.properties` 配置独立签名；缺少该文件、缺少必填项或 keystore 路径不存在时构建会直接失败，不会回退到 debug 签名。详见 [电脑端编译说明](电脑端编译说明.md)。
 
 ### 配置文件
 
@@ -108,7 +111,7 @@ flutter build apk --release
 
 完整键列表见 `gen_secrets.py` 开头的校验数组；文件缺失或键不全时构建会直接报错提示。
 
-缺失该文件时构建会给出明确报错。所有配置在编译期经 XOR 混淆写入二进制，**最终产物与开源仓库中均不含明文接口信息**。
+缺失该文件时构建会给出明确报错。配置在编译期经 XOR 混淆写入二进制，仓库中不包含私有构建输入；客户端二进制仍可被静态分析，因此这种混淆不能保护密钥或访问凭证。
 
 ## 🏗 架构
 
@@ -129,13 +132,14 @@ lib/
 ├── models/             # 数据模型（兼容多接口字段别名）
 ├── widgets/            # 通用组件（异步视图/图片加载/筛选 chips）
 └── pages/              # 页面（20+，按功能命名；legacy/ 为停用代码）
-native/zsbtapi/         # C++26 混淆配置层（编进主程序）
-docs/MAINTENANCE.md     # 维护手册：已知坑、修复记录、验证清单
+native/zsbtapi/         # C++20 配置混淆层（编进主程序）
+电脑端编译说明.md        # 工具链、构建、签名与隐私说明
+ISSUES.md               # 已知问题与构建工程修复记录
 ```
 
 ### 设计要点
 
-- **接口零明文**：host / 密钥 / 路径经构建期 XOR 混淆编入二进制，`strings` 不可见；开源代码中同样不存在
+- **配置基础混淆**：host / 接口路径在构建期经 XOR 混淆编入二进制，减少明文字符串扫描命中；这不是加密或秘密保护，客户端配置可被静态分析还原。不要在其中放置个人凭证或高价值密钥
 - **有什么放什么**：所有功能入口按服务端数据可用性动态显隐（缺数据的帖不渲染对应按钮）
 - **懒加载长卷**：仅构建可视区附近页，fd 与内存占用与帖的页数无关
 - **进程内缓存**：页图 / 字列表 / 坐标 / 封面在会话内只拉取一次
@@ -158,4 +162,4 @@ docs/MAINTENANCE.md     # 维护手册：已知坑、修复记录、验证清单
 
 1. Fork → 分支 → 修改（保持 `flutter analyze lib` 0 errors / 0 warnings）
 2. 新功能请先在 issue 讨论
-3. 提交前阅读 [docs/MAINTENANCE.md](docs/MAINTENANCE.md)——里面列有全部已知坑与不可回退的修复项
+3. 提交前运行 `dart format --output=none --set-exit-if-changed .`、`flutter analyze` 和 `flutter test`，并阅读 [已知问题](ISSUES.md)

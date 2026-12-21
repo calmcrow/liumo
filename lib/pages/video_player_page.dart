@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import 'dart:io' show Platform, Process;
+import 'dart:io' show Platform, Process, ProcessException;
 
-import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
+
 import '../core/theme.dart';
 import '../core/video_relay.dart';
 import '../data/repository.dart';
@@ -31,8 +32,10 @@ class VideoPlayerPage extends StatefulWidget {
   final String wordsId;
   final String word;
   final Repository repo;
+
   /// 直链视频（老师课程 succinctly 来源）：非空时直接播放，不走按字接口
   final String directUrl;
+
   /// 视频标题（直链模式显示）
   final String videoTitle;
 
@@ -44,44 +47,73 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
   late final Future<VideoResult> _resultFuture;
   VideoPlayerController? _controller;
   String? _initError;
+  bool _isInitializing = false;
 
   /// 桌面端无原生 video_player 实现，走链接降级。
-  bool get _isDesktop => !kIsWeb && (Platform.isLinux || Platform.isWindows || Platform.isMacOS);
+  bool get _isDesktop =>
+      !kIsWeb && (Platform.isLinux || Platform.isWindows || Platform.isMacOS);
 
   @override
   void initState() {
     super.initState();
     if (widget.directUrl.isNotEmpty) {
       // 直链模式：直接给结果
-      _resultFuture = Future<VideoResult>.value(VideoResult(
-        url: widget.directUrl,
-        teacher: widget.videoTitle,
-      ));
+      _resultFuture = Future<VideoResult>.value(
+        VideoResult(url: widget.directUrl, teacher: widget.videoTitle),
+      );
     } else {
       _resultFuture = widget.repo.wordVideo(widget.rubbingId, widget.wordsId);
     }
   }
 
   Future<void> _initPlayer(String url) async {
-    if (_isDesktop) return;
+    if (_isDesktop || _isInitializing) return;
+    _isInitializing = true;
+    final previous = _controller;
+    if (mounted) {
+      setState(() {
+        _controller = null;
+        _initError = null;
+      });
+    }
+    await previous?.dispose();
+    VideoPlayerController? controller;
     try {
-      final c = VideoPlayerController.networkUrl(Uri.parse(url));
-      await c.initialize();
+      final player = VideoPlayerController.networkUrl(Uri.parse(url));
+      player.addListener(_onPlayerChanged);
+      controller = player;
+      await player.initialize();
       if (!mounted) {
-        await c.dispose();
+        await player.dispose();
         return;
       }
-      setState(() => _controller = c);
-      await c.play();
+      setState(() {
+        _controller = player;
+        _initError = null;
+      });
+      await player.play();
     } catch (e) {
-      if (mounted) setState(() => _initError = e.toString());
+      await controller?.dispose();
+      if (mounted) {
+        setState(() {
+          _controller = null;
+          _initError = e.toString();
+        });
+      }
+    } finally {
+      _isInitializing = false;
     }
   }
 
   @override
   void dispose() {
+    _controller?.removeListener(_onPlayerChanged);
     _controller?.dispose();
     super.dispose();
+  }
+
+  void _onPlayerChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
@@ -92,23 +124,37 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
         future: _resultFuture,
         builder: (context, snap) {
           if (snap.connectionState == ConnectionState.waiting) {
-            return const LoadingIndicator();
+            return const AppLoadingIndicator();
           }
           if (snap.hasError || !snap.hasData || !snap.data!.available) {
             return Center(
-              child: Column(mainAxisSize: MainAxisSize.min, children: <Widget>[
-                const Icon(Icons.play_disabled, size: 48, color: AppTheme.inkLight),
-                const SizedBox(height: 12),
-                const Text('暂无示范视频',
-                    style: TextStyle(color: AppTheme.inkLight, fontSize: 16)),
-                if (snap.hasError)
-                  Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Text('${snap.error}',
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 12, color: AppTheme.inkLight)),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  const Icon(
+                    Icons.play_disabled,
+                    size: 48,
+                    color: AppTheme.inkLight,
                   ),
-              ]),
+                  const SizedBox(height: 12),
+                  const Text(
+                    '暂无示范视频',
+                    style: TextStyle(color: AppTheme.inkLight, fontSize: 16),
+                  ),
+                  if (snap.hasError)
+                    Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Text(
+                        '${snap.error}',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppTheme.inkLight,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             );
           }
           final result = snap.data!;
@@ -141,8 +187,10 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
           ),
         ),
         const SizedBox(height: 18),
-        Text('讲师：${result.teacher.isEmpty ? '未知' : result.teacher}',
-            style: const TextStyle(fontSize: 14, color: AppTheme.ink)),
+        Text(
+          '讲师：${result.teacher.isEmpty ? '未知' : result.teacher}',
+          style: const TextStyle(fontSize: 14, color: AppTheme.ink),
+        ),
         const SizedBox(height: 14),
         ElevatedButton.icon(
           onPressed: () => _openRelayed(result.url),
@@ -158,12 +206,20 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     try {
       final relay = await VideoRelay.instance();
       final link = await relay.link(url);
-      await Process.run('xdg-open', <String>[link]);
+      final process = switch (Platform.operatingSystem) {
+        'linux' => ('xdg-open', <String>[link]),
+        'macos' => ('open', <String>[link]),
+        'windows' => ('cmd', <String>['/c', 'start', '', link]),
+        _ => throw UnsupportedError('Desktop browser launch is unavailable'),
+      };
+      final result = await Process.run(process.$1, process.$2);
+      if (result.exitCode != 0) {
+        throw ProcessException(process.$1, process.$2, '${result.stderr}');
+      }
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('无法打开浏览器')),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('无法打开浏览器')));
       }
     }
   }
@@ -172,7 +228,9 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
   Widget _mobileView(VideoResult result) {
     final controller = _controller;
     if (controller == null && _initError == null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _initPlayer(result.url));
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _initPlayer(result.url),
+      );
     }
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -185,30 +243,40 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
               borderRadius: BorderRadius.circular(10),
               border: Border.all(color: Colors.grey.shade200),
             ),
-            child: Text('播放失败：$_initError\n直链：${result.url}',
-                style: const TextStyle(fontSize: 12, color: AppTheme.inkLight)),
+            child: Text(
+              '播放失败：$_initError\n直链：${result.url}',
+              style: const TextStyle(fontSize: 12, color: AppTheme.inkLight),
+            ),
           )
         else if (controller == null)
-          const SizedBox(height: 220, child: LoadingIndicator())
+          const SizedBox(height: 220, child: AppLoadingIndicator())
         else
           AspectRatio(
             aspectRatio: controller.value.aspectRatio,
             child: VideoPlayer(controller),
           ),
         const SizedBox(height: 16),
-        Text('讲师：${result.teacher.isEmpty ? '未知' : result.teacher}',
-            style: const TextStyle(fontSize: 14, color: AppTheme.ink)),
+        Text(
+          '讲师：${result.teacher.isEmpty ? '未知' : result.teacher}',
+          style: const TextStyle(fontSize: 14, color: AppTheme.ink),
+        ),
         const SizedBox(height: 16),
         if (controller != null)
           Row(
             children: <Widget>[
               IconButton(
-                icon: Icon(controller.value.isPlaying ? Icons.pause : Icons.play_arrow),
+                icon: Icon(
+                  controller.value.isPlaying ? Icons.pause : Icons.play_arrow,
+                ),
                 onPressed: () => setState(() {
-                  controller.value.isPlaying ? controller.pause() : controller.play();
+                  controller.value.isPlaying
+                      ? controller.pause()
+                      : controller.play();
                 }),
               ),
-              Expanded(child: VideoProgressIndicator(controller, allowScrubbing: true)),
+              Expanded(
+                child: VideoProgressIndicator(controller, allowScrubbing: true),
+              ),
             ],
           ),
         const SizedBox(height: 12),

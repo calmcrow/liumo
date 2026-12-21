@@ -1,37 +1,73 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import 'dart:convert';
+
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_android/shared_preferences_android.dart';
+
 import '../models/models.dart';
 
 /// 全部本地持久化：收藏、历史、集字作品、临帖时长。无账号、无云同步。
 class LocalStore {
   LocalStore(this._prefs);
 
-  final SharedPreferences _prefs;
+  final SharedPreferencesWithCache _prefs;
 
   static const _favorites = 'local.favorites';
   static const _history = 'local.searchHistory';
   static const _works = 'local.jiziWorks';
   static const _studySeconds = 'local.studySeconds';
 
-  static Future<LocalStore> create() async =>
-      LocalStore(await SharedPreferences.getInstance());
+  static Future<LocalStore> create() async => LocalStore(
+    await SharedPreferencesWithCache.create(
+      cacheOptions: const SharedPreferencesWithCacheOptions(),
+      // Keep using the legacy Android store so existing favorites and
+      // browsing data remain available after upgrading the app.
+      sharedPreferencesOptions: const SharedPreferencesAsyncAndroidOptions(
+        backend: SharedPreferencesAndroidBackendLibrary.SharedPreferences,
+      ),
+    ),
+  );
 
-  Set<String> favorites() => _prefs.getStringList(_favorites)?.toSet() ?? <String>{};
+  Set<String> favorites() =>
+      _prefs.getStringList(_favorites)?.toSet() ?? <String>{};
 
-  Future<void> toggleFavorite(String id) async {
+  Future<void> setFavorite(String id, {required bool favorite}) async {
     final set = favorites();
-    if (!set.add(id)) set.remove(id);
-    await _prefs.setStringList(_favorites, set.toList());
+    favorite ? set.add(id) : set.remove(id);
+    await _prefs.setStringList(_favorites, set.toList()..sort());
+  }
+
+  /// Persist the id and its offline metadata before exposing the new state.
+  Future<void> setFavoriteRubbing(
+    int id,
+    Map<String, dynamic> info, {
+    required bool favorite,
+  }) async {
+    final key = 'rubbing:$id';
+    final previous = favoriteRubbings();
+    final metadata = Map<String, Map<String, dynamic>>.from(previous);
+    if (favorite) {
+      metadata['$id'] = info;
+    } else {
+      metadata.remove('$id');
+    }
+    await setFavorite(key, favorite: favorite);
+    try {
+      await _prefs.setString('local.favoriteRubbings', jsonEncode(metadata));
+    } catch (_) {
+      await setFavorite(key, favorite: !favorite);
+      rethrow;
+    }
   }
 
   List<String> searchHistory() => _prefs.getStringList(_history) ?? <String>[];
 
   Future<void> addSearchHistory(String word) async {
-    if (word.trim().isEmpty) return;
-    final list = searchHistory()..remove(word);
-    list.insert(0, word.trim());
+    final normalized = word.trim();
+    if (normalized.isEmpty) return;
+    final list = searchHistory()..remove(normalized);
+    list.insert(0, normalized);
     await _prefs.setStringList(_history, list.take(30).toList());
   }
 
@@ -47,7 +83,9 @@ class LocalStore {
     return raw
         .map((s) {
           try {
-            return JiziWork.fromJson(Map<String, dynamic>.from(jsonDecode(s) as Map));
+            return JiziWork.fromJson(
+              Map<String, dynamic>.from(jsonDecode(s) as Map),
+            );
           } catch (_) {
             return null;
           }
@@ -57,13 +95,20 @@ class LocalStore {
   }
 
   Future<void> saveWork(JiziWork work) async {
-    final list = works().map((w) => w.toJson()).toList()
-      ..add(work.toJson());
+    final list =
+        works()
+            .where((saved) => saved.id != work.id)
+            .map((saved) => saved.toJson())
+            .toList()
+          ..add(work.toJson());
     await _prefs.setStringList(_works, list.map(jsonEncode).toList());
   }
 
   Future<void> deleteWork(String id) async {
-    final list = works().where((w) => w.id != id).map((w) => jsonEncode(w.toJson())).toList();
+    final list = works()
+        .where((w) => w.id != id)
+        .map((w) => jsonEncode(w.toJson()))
+        .toList();
     await _prefs.setStringList(_works, list);
   }
 
@@ -82,7 +127,9 @@ class LocalStore {
       _prefs.setString('local.lastSearchQuery', q);
 
   List<Map<String, dynamic>> searchCache(String query) {
-    final raw = _prefs.getString('local.searchCache.${query.trim()}');
+    final raw = _prefs.getString(
+      'local.searchCache.v2.rubbing.${query.trim()}',
+    );
     if (raw == null || raw.isEmpty) return const <Map<String, dynamic>>[];
     try {
       final list = jsonDecode(raw) as List;
@@ -92,18 +139,28 @@ class LocalStore {
     }
   }
 
-  Future<void> saveSearchCache(String query, List<Map<String, dynamic>> items) async {
+  Future<void> saveSearchCache(
+    String query,
+    List<Map<String, dynamic>> items,
+  ) async {
     if (query.trim().isEmpty) return;
-    await _prefs.setString('local.searchCache.${query.trim()}', jsonEncode(items));
+    await _prefs.setString(
+      'local.searchCache.v2.rubbing.${query.trim()}',
+      jsonEncode(items),
+    );
   }
 
   // ==== 收藏的碑帖展示信息（id -> {title, pic}）====
   Map<String, Map<String, dynamic>> favoriteRubbings() {
     final raw = _prefs.getString('local.favoriteRubbings');
-    if (raw == null || raw.isEmpty) return const <String, Map<String, dynamic>>{};
+    if (raw == null || raw.isEmpty) {
+      return const <String, Map<String, dynamic>>{};
+    }
     try {
       final map = Map<String, dynamic>.from(jsonDecode(raw) as Map);
-      return map.map((k, v) => MapEntry(k, Map<String, dynamic>.from(v as Map)));
+      return map.map(
+        (k, v) => MapEntry(k, Map<String, dynamic>.from(v as Map)),
+      );
     } catch (_) {
       return const <String, Map<String, dynamic>>{};
     }
@@ -151,7 +208,8 @@ class LocalStore {
   Future<void> clearBrowseHistory() async => _prefs.remove(_browseHistory);
 
   // ==== 单字页上次打开的字（按碑帖缓存）====
-  int lastWordId(int rubbingId) => _prefs.getInt('local.lastWord.$rubbingId') ?? 0;
+  int lastWordId(int rubbingId) =>
+      _prefs.getInt('local.lastWord.$rubbingId') ?? 0;
 
   Future<void> saveLastWordId(int rubbingId, int wordId) async =>
       _prefs.setInt('local.lastWord.$rubbingId', wordId);

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../core/remote_api.dart';
 import '../core/theme.dart';
 import '../data/repository.dart';
@@ -31,6 +32,9 @@ class _SameWordPageState extends State<SameWordPage>
     with SingleTickerProviderStateMixin {
   late final TabController _tabs;
   Future<List<DictWord>>? _future;
+  List<DictWord> _allWords = const <DictWord>[];
+  List<DictWord> _visibleWords = const <DictWord>[];
+  Object? _error;
   int _chiroId = 6; // 楷
   String _authorFilter = '';
   static const List<Map<String, dynamic>> _chiro = <Map<String, dynamic>>[
@@ -47,6 +51,10 @@ class _SameWordPageState extends State<SameWordPage>
     _tabs = TabController(length: 5, vsync: this);
     _tabs.addListener(() {
       if (!_tabs.indexIsChanging) {
+        _authorFilter = '';
+        _allWords = const <DictWord>[];
+        _visibleWords = const <DictWord>[];
+        _error = null;
         setState(() => _chiroId = _chiro[_tabs.index]['id'] as int);
         _load();
       }
@@ -61,14 +69,30 @@ class _SameWordPageState extends State<SameWordPage>
   }
 
   void _load() {
-    _future = widget.repo
-        .searchWord(widget.word, chirographyId: _chiroId)
+    final future = widget.repo.searchWord(widget.word, chirographyId: _chiroId);
+    _future = future;
+    future
         .then((list) {
-      if (_authorFilter.isEmpty) return list;
-      return list
-          .where((w) => w.author.contains(_authorFilter))
-          .toList();
-    });
+          if (!mounted || !identical(future, _future)) return;
+          setState(() {
+            _allWords = list;
+            _applyAuthorFilter();
+            _error = null;
+          });
+        })
+        .catchError((Object error) {
+          if (mounted && identical(future, _future)) {
+            setState(() => _error = error);
+          }
+        });
+  }
+
+  void _applyAuthorFilter() {
+    _visibleWords = _authorFilter.isEmpty
+        ? _allWords
+        : _allWords
+              .where((word) => word.author.contains(_authorFilter))
+              .toList();
   }
 
   @override
@@ -83,18 +107,15 @@ class _SameWordPageState extends State<SameWordPage>
             labelColor: AppTheme.goldDark,
             unselectedLabelColor: AppTheme.inkLight,
             indicatorColor: AppTheme.goldDark,
-            tabs: _chiro
-                .map((c) => Tab(text: c['title'] as String))
-                .toList(),
+            tabs: _chiro.map((c) => Tab(text: c['title'] as String)).toList(),
           ),
           // 书家筛选 chips
           SizedBox(
             height: 44,
-            child: FutureBuilder<List<DictWord>>(
-              future: _future,
-              builder: (context, snap) {
+            child: Builder(
+              builder: (context) {
                 final authors = <String>{};
-                for (final w in snap.data ?? const <DictWord>[]) {
+                for (final w in _allWords) {
                   if (w.author.isNotEmpty) authors.add(w.author);
                 }
                 final names = authors.take(12).toList();
@@ -102,21 +123,26 @@ class _SameWordPageState extends State<SameWordPage>
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   itemCount: names.length + 1,
-                  separatorBuilder: (_, __) => const SizedBox(width: 6),
+                  separatorBuilder: (_, _) => const SizedBox(width: 6),
                   itemBuilder: (context, i) {
                     final name = i == 0 ? '全部书家' : names[i - 1];
-                    final active = _authorFilter == (i == 0 ? '' : names[i - 1]);
+                    final active =
+                        _authorFilter == (i == 0 ? '' : names[i - 1]);
                     return ActionChip(
-                      label: Text(name,
-                          style: TextStyle(
-                              fontSize: 12,
-                              color: active ? Colors.white : AppTheme.ink)),
-                      backgroundColor:
-                          active ? AppTheme.goldDark : Colors.white,
+                      label: Text(
+                        name,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: active ? Colors.white : AppTheme.ink,
+                        ),
+                      ),
+                      backgroundColor: active
+                          ? AppTheme.goldDark
+                          : Colors.white,
                       onPressed: () {
                         setState(() {
                           _authorFilter = i == 0 ? '' : names[i - 1];
-                          _load();
+                          _applyAuthorFilter();
                         });
                       },
                     );
@@ -126,20 +152,27 @@ class _SameWordPageState extends State<SameWordPage>
             ),
           ),
           Expanded(
-            child: AsyncView<List<DictWord>>(
-              future: _future,
-              builder: (list) {
+            child: Builder(
+              builder: (context) {
+                if (_error != null) {
+                  return Center(child: Text('加载失败：$_error'));
+                }
+                if (_allWords.isEmpty) return const AppLoadingIndicator();
+                final list = _visibleWords;
                 if (list.isEmpty) {
                   return Center(
-                    child: Text('暂无「${widget.word}」的字例',
-                        style: const TextStyle(
-                            color: AppTheme.inkLight, fontSize: 13)),
+                    child: Text(
+                      '暂无「${widget.word}」的字例',
+                      style: const TextStyle(
+                        color: AppTheme.inkLight,
+                        fontSize: 13,
+                      ),
+                    ),
                   );
                 }
                 return GridView.builder(
                   padding: const EdgeInsets.all(16),
-                  gridDelegate:
-                      const SliverGridDelegateWithFixedCrossAxisCount(
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: 3,
                     childAspectRatio: 0.78,
                     crossAxisSpacing: 12,
@@ -150,15 +183,17 @@ class _SameWordPageState extends State<SameWordPage>
                     final w = list[i];
                     return InkWell(
                       onTap: () {
-                        Navigator.of(context).push(MaterialPageRoute<void>(
-                          builder: (_) => WordDetailPage(
-                            word: w.word,
-                            hdPic: w.pic,
-                            repo: widget.repo,
-                            rubbingId: w.rubbingId.toString(),
-                            allWords: const <WordItem>[],
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => WordDetailPage(
+                              word: w.word,
+                              hdPic: w.pic,
+                              repo: widget.repo,
+                              rubbingId: w.rubbingId.toString(),
+                              allWords: const <WordItem>[],
+                            ),
                           ),
-                        ));
+                        );
                       },
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -167,20 +202,30 @@ class _SameWordPageState extends State<SameWordPage>
                             child: ClipRRect(
                               borderRadius: BorderRadius.circular(8),
                               child: RubbingImage(
-                                  url: ApiClient.imageUrl(w.pic), radius: 8),
+                                url: ApiClient.imageUrl(w.pic),
+                                radius: 8,
+                              ),
                             ),
                           ),
                           const SizedBox(height: 6),
-                          Text(w.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                  fontSize: 13, color: AppTheme.ink)),
-                          Text(w.author,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                  fontSize: 11, color: AppTheme.inkLight)),
+                          Text(
+                            w.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: AppTheme.ink,
+                            ),
+                          ),
+                          Text(
+                            w.author,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: AppTheme.inkLight,
+                            ),
+                          ),
                         ],
                       ),
                     );

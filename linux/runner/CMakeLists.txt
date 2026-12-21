@@ -24,9 +24,9 @@ add_definitions(-DAPPLICATION_ID="${APPLICATION_ID}")
 # Export the config accessor symbols into the dynamic symbol table so
 # Dart's DynamicLibrary.process() can find them at runtime.
 target_link_options(${BINARY_NAME} PRIVATE -rdynamic)
-# C++26 for the obfuscated config store.
+# C++20 for std::span in the obfuscated config store.
 set_source_files_properties("${CMAKE_SOURCE_DIR}/../native/zsbtapi/zsbtapi.cpp"
-  PROPERTIES COMPILE_OPTIONS "-std=c++26")
+  PROPERTIES COMPILE_OPTIONS "-std=c++20")
 target_link_libraries(${BINARY_NAME} PRIVATE flutter)
 target_link_libraries(${BINARY_NAME} PRIVATE PkgConfig::GTK)
 

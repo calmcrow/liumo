@@ -1,17 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import '../core/remote_api.dart';
+
 import '../core/app_state.dart';
+import '../core/remote_api.dart';
 import '../core/theme.dart';
+import '../data/repository.dart';
 import '../models/models.dart';
 import '../widgets/common.dart';
 import 'author_rubbings_page.dart';
 import 'imprint_detail_page.dart';
+import 'rubbing_browse_page.dart';
 import 'rubbing_list_page.dart';
 import 'rubbing_search_page.dart';
-import 'rubbing_browse_page.dart';
 
 /// 碑帖页（全面重写）：
 /// - 碑帖 Tab：分类（sort/config 真实数据）分组展示，可分页
@@ -28,11 +30,23 @@ class _StelePageState extends State<StelePage>
   late final TabController _tabs;
   TabController? _authorTabs; // 书家 Tab 的 controller（数据加载后创建）
   final TextEditingController _search = TextEditingController();
+  late final Repository _repo;
+  late final Future<List<SortCategory>> _categories;
+  late final Future<RubbingPage> _featured;
+  late final Future<List<Imprint>> _imprints;
+  late final Future<List<AuthorGroup>> _authors;
+  final Map<int, Future<RubbingPage>> _categoryContent =
+      <int, Future<RubbingPage>>{};
 
   @override
   void initState() {
     super.initState();
     _tabs = TabController(length: 3, vsync: this);
+    _repo = context.read<AppState>().repo;
+    _categories = _repo.sortConfig();
+    _featured = _repo.sortContent(type: 1, perPage: 9);
+    _imprints = _repo.imprintList();
+    _authors = _repo.authorGroups();
   }
 
   @override
@@ -62,11 +76,7 @@ class _StelePageState extends State<StelePage>
         Expanded(
           child: TabBarView(
             controller: _tabs,
-            children: <Widget>[
-              _steleTab(),
-              _imprintTab(),
-              _authorTab(),
-            ],
+            children: <Widget>[_steleTab(), _imprintTab(), _authorTab()],
           ),
         ),
       ],
@@ -74,82 +84,99 @@ class _StelePageState extends State<StelePage>
   }
 
   Widget _searchBar() => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
-        child: Row(
-          children: <Widget>[
-            Expanded(
-              child: TextField(
-                controller: _search,
-                decoration: InputDecoration(
-                  hintText: '搜索帖名、书法家',
-                  prefixIcon: const Icon(Icons.search, color: AppTheme.inkLight),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                  isDense: true,
-                ),
-                onSubmitted: (_) => _goSearch(),
+    padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+    child: Row(
+      children: <Widget>[
+        Expanded(
+          child: TextField(
+            controller: _search,
+            decoration: InputDecoration(
+              hintText: '搜索帖名、书法家',
+              prefixIcon: const Icon(Icons.search, color: AppTheme.inkLight),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
               ),
+              isDense: true,
             ),
-            const SizedBox(width: 8),
-            ElevatedButton(
-              onPressed: _goSearch,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.gold,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 18),
-              ),
-              child: const Text('搜索'),
-            ),
-          ],
+            onSubmitted: (_) => _goSearch(),
+          ),
         ),
-      );
+        const SizedBox(width: 8),
+        ElevatedButton(
+          onPressed: _goSearch,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppTheme.gold,
+            foregroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 18),
+          ),
+          child: const Text('搜索'),
+        ),
+      ],
+    ),
+  );
 
   void _goSearch() {
     final q = _search.text.trim();
     if (q.isEmpty) return;
-    Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => RubbingSearchPage(initialQuery: q),
-    ));
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => RubbingSearchPage(initialQuery: q),
+      ),
+    );
   }
 
   // ==================== 碑帖 Tab ====================
 
   Widget _steleTab() {
-    final repo = context.read<AppState>().repo;
     return ListView(
       children: <Widget>[
         AsyncView<List<SortCategory>>(
-          future: repo.sortConfig(),
+          future: _categories,
           builder: (categories) => Column(
             children: <Widget>[
               // 精选（type=1）
               SectionTitle(
                 title: '精选碑帖',
-                onMore: () => _openCategory(
-                    categories.isEmpty ? null : categories.first),
+                onMore: () =>
+                    _openCategory(categories.isEmpty ? null : categories.first),
               ),
               AsyncView<RubbingPage>(
-                future: repo.sortContent(type: 1, perPage: 9),
+                future: _featured,
                 builder: (page) => _grid(page.items),
               ),
               // 各分类专题（type=2）
-              ...categories.where((c) => c.type == 2).map((c) => Column(
-                    children: <Widget>[
-                      SectionTitle(
-                        title: c.title,
-                        onMore: () => _openCategory(c),
-                      ),
-                      FutureBuilder<RubbingPage>(
-                        future: repo.sortContent(type: 2, id: c.id, perPage: 9),
-                        builder: (context, snap) {
-                          if (snap.connectionState == ConnectionState.waiting) {
-                            return const SizedBox(
-                                height: 150, child: LoadingIndicator());
-                          }
-                          return _grid(snap.data?.items ?? const <Rubbing>[]);
-                        },
-                      ),
-                    ],
-                  )),
+              ...categories
+                  .where((c) => c.type == 2)
+                  .map(
+                    (c) => Column(
+                      children: <Widget>[
+                        SectionTitle(
+                          title: c.title,
+                          onMore: () => _openCategory(c),
+                        ),
+                        FutureBuilder<RubbingPage>(
+                          future: _categoryContent.putIfAbsent(
+                            c.id,
+                            () => _repo.sortContent(
+                              type: 2,
+                              id: c.id,
+                              perPage: 9,
+                            ),
+                          ),
+                          builder: (context, snap) {
+                            if (snap.connectionState ==
+                                ConnectionState.waiting) {
+                              return const SizedBox(
+                                height: 150,
+                                child: AppLoadingIndicator(),
+                              );
+                            }
+                            return _grid(snap.data?.items ?? const <Rubbing>[]);
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
             ],
           ),
         ),
@@ -160,14 +187,16 @@ class _StelePageState extends State<StelePage>
 
   void _openCategory(SortCategory? category) {
     if (category == null) return;
-    Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => RubbingListPage(
-        title: category.title,
-        type: category.type,
-        id: category.id,
-        repo: context.read<AppState>().repo,
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => RubbingListPage(
+          title: category.title,
+          type: category.type,
+          id: category.id,
+          repo: context.read<AppState>().repo,
+        ),
       ),
-    ));
+    );
   }
 
   Widget _grid(List<Rubbing> list) {
@@ -188,9 +217,12 @@ class _StelePageState extends State<StelePage>
       itemBuilder: (context, i) {
         final r = list[i];
         return InkWell(
-          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-            builder: (_) => RubbingBrowsePage(rubbingId: r.id, title: r.title),
-          )),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) =>
+                  RubbingBrowsePage(rubbingId: r.id, title: r.title),
+            ),
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
@@ -198,10 +230,12 @@ class _StelePageState extends State<StelePage>
                 child: RubbingImage(url: ApiClient.imageUrl(r.pic), radius: 8),
               ),
               const SizedBox(height: 4),
-              Text(r.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 12, color: AppTheme.ink)),
+              Text(
+                r.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 12, color: AppTheme.ink),
+              ),
             ],
           ),
         );
@@ -213,7 +247,7 @@ class _StelePageState extends State<StelePage>
 
   Widget _imprintTab() {
     return AsyncView<List<Imprint>>(
-      future: context.read<AppState>().repo.imprintList(),
+      future: _imprints,
       builder: (list) => GridView.builder(
         padding: const EdgeInsets.all(16),
         gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
@@ -226,10 +260,12 @@ class _StelePageState extends State<StelePage>
         itemBuilder: (context, i) {
           final it = list[i];
           return InkWell(
-            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-              builder: (_) =>
-                  ImprintDetailPage(imprintId: it.id, title: it.title),
-            )),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) =>
+                    ImprintDetailPage(imprintId: it.id, title: it.title),
+              ),
+            ),
             child: Container(
               decoration: BoxDecoration(
                 color: Colors.white,
@@ -240,14 +276,21 @@ class _StelePageState extends State<StelePage>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  Expanded(child: RubbingImage(url: ApiClient.imageUrl(it.cover), radius: 0)),
+                  Expanded(
+                    child: RubbingImage(
+                      url: ApiClient.imageUrl(it.cover),
+                      radius: 0,
+                    ),
+                  ),
                   Padding(
                     padding: const EdgeInsets.all(8),
-                    child: Text(it.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 13, color: AppTheme.ink)),
+                    child: Text(
+                      it.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 13, color: AppTheme.ink),
+                    ),
                   ),
                 ],
               ),
@@ -262,10 +305,10 @@ class _StelePageState extends State<StelePage>
 
   Widget _authorTab() {
     return FutureBuilder<List<AuthorGroup>>(
-      future: context.read<AppState>().repo.authorGroups(),
+      future: _authors,
       builder: (context, snap) {
         if (snap.connectionState == ConnectionState.waiting) {
-          return const LoadingIndicator();
+          return const AppLoadingIndicator();
         }
         final groups = snap.data ?? const <AuthorGroup>[];
         if (groups.isEmpty) {
@@ -311,10 +354,12 @@ class _StelePageState extends State<StelePage>
       itemBuilder: (context, i) {
         final a = authors[i];
         return InkWell(
-          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-            builder: (_) =>
-                AuthorRubbingsPage(authorName: a.name, authorId: a.id),
-          )),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) =>
+                  AuthorRubbingsPage(authorName: a.name, authorId: a.id),
+            ),
+          ),
           child: Container(
             decoration: BoxDecoration(
               color: Colors.white,
@@ -328,11 +373,19 @@ class _StelePageState extends State<StelePage>
                 CircleAvatar(
                   radius: 26,
                   backgroundColor: const Color(0xFFEFE8DA),
-                  child: Text(a.name.substring(0, 1),
-                      style: const TextStyle(color: AppTheme.goldDark, fontSize: 20)),
+                  child: Text(
+                    a.name.isEmpty ? '师' : a.name.substring(0, 1),
+                    style: const TextStyle(
+                      color: AppTheme.goldDark,
+                      fontSize: 20,
+                    ),
+                  ),
                 ),
                 const SizedBox(height: 6),
-                Text(a.name, style: const TextStyle(fontSize: 12, color: AppTheme.ink)),
+                Text(
+                  a.name,
+                  style: const TextStyle(fontSize: 12, color: AppTheme.ink),
+                ),
               ],
             ),
           ),

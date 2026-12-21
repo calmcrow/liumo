@@ -4,8 +4,6 @@ import 'dart:math' as math;
 
 import '../core/api_client.dart' show ApiImage;
 
-
-
 /// 碑帖列表项（featured / sort/content / collection 通用）
 class Rubbing {
   Rubbing({
@@ -25,8 +23,10 @@ class Rubbing {
   final String author;
   final int? dynasty;
   final int? chirography;
+
   /// 单字数（agetAutherRubbing 返回；0=无单字数据）
   final int wordCount;
+
   /// 是否有示范视频（1=有）
   final int hasVideo;
 
@@ -36,19 +36,27 @@ class Rubbing {
           ? (j['id'] ?? j['rubbing_id']) as int
           : int.tryParse('${j['id'] ?? j['rubbing_id'] ?? 0}') ?? 0,
       // Search API uses camelCase ruTitle; list APIs use ru_title.
-      title: (j['ruTitle'] ?? j['ru_title'] ?? j['title'] ?? appTitleFallback(j) ?? '未命名').toString(),
+      title:
+          (j['ruTitle'] ??
+                  j['ru_title'] ??
+                  j['title'] ??
+                  appTitleFallback(j) ??
+                  '未命名')
+              .toString(),
       // Preserve each endpoint's own image and author fields.
       pic: ApiImage.resolve(
-          j['ruPic'] ?? j['pic'] ?? j['ru_pic'] ?? j['ruPageOnePic'] ?? ''),
+        j['ruPic'] ?? j['pic'] ?? j['ru_pic'] ?? j['ruPageOnePic'] ?? '',
+      ),
       // `ahthor_name` is a category label (e.g. "简牍 帛书 盟书"), not the
       // calligrapher's name, so it must never be used as the author.
-      author: (j['ruAutherName'] ??
-              j['author'] ??
-              j['ru_auther_name'] ??
-              j['ru_auther'] ??
-              j['uname'] ??
-              '')
-          .toString(),
+      author:
+          (j['ruAutherName'] ??
+                  j['author'] ??
+                  j['ru_auther_name'] ??
+                  j['ru_auther'] ??
+                  j['uname'] ??
+                  '')
+              .toString(),
       dynasty: j['ru_dynasty'] is int ? j['ru_dynasty'] as int : null,
       chirography: j['chirography'] is int ? j['chirography'] as int : null,
       wordCount: j['hasSingleWord'] == true
@@ -61,29 +69,27 @@ class Rubbing {
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'ru_title': title,
-        'pic': pic,
-        'author': author,
-        'ru_dynasty': dynasty,
-        'chirography': chirography,
-      };
+    'id': id,
+    'ru_title': title,
+    'pic': pic,
+    'author': author,
+    'ru_dynasty': dynasty,
+    'chirography': chirography,
+  };
 }
 
 /// 碑帖详情
 class RubbingDetail {
-  RubbingDetail({
-    required this.info,
-    this.introduce = '',
-    this.tag,
-  });
+  RubbingDetail({required this.info, this.introduce = '', this.tag});
 
   final Rubbing info;
   final String introduce;
   final String? tag;
 
   factory RubbingDetail.fromData(Map<String, dynamic> data) {
-    final infoMap = Map<String, dynamic>.from(data['rubbing_info'] as Map? ?? const {});
+    final infoMap = Map<String, dynamic>.from(
+      data['rubbing_info'] as Map? ?? const {},
+    );
     return RubbingDetail(
       info: Rubbing.fromJson(infoMap),
       introduce: (infoMap['introduce'] ?? '').toString(),
@@ -105,8 +111,10 @@ class WordItem {
 
   final int wid;
   final String word;
+
   /// 缩略图（20p），用于网格列表，省流量。
   final String pic;
+
   /// 原图大图，用于单字大字浏览。
   final String hdPic;
   final String emptyPic;
@@ -118,7 +126,10 @@ class WordItem {
       word: (j['word_name'] ?? '').toString(),
       pic: ApiImage.resolve(j['pic'] ?? j['hd_pic'], domain: domain),
       hdPic: ApiImage.resolve(j['hd_pic'] ?? j['pic'], domain: domain),
-      emptyPic: ApiImage.resolve(j['hd_empty_pic'] ?? j['empty_pic'], domain: domain),
+      emptyPic: ApiImage.resolve(
+        j['hd_empty_pic'] ?? j['empty_pic'],
+        domain: domain,
+      ),
       sort: int.tryParse('${j['wsort'] ?? 0}') ?? 0,
     );
   }
@@ -138,6 +149,7 @@ class TeacherVideo {
 
   final int id;
   final int rubbingId;
+
   /// Teacher id from home_video; 0 when the record has none.
   final int teacherId;
   final String name;
@@ -147,7 +159,9 @@ class TeacherVideo {
 
   factory TeacherVideo.fromJson(Map<String, dynamic> j) {
     return TeacherVideo(
-      id: (j['id'] ?? 0) is int ? j['id'] as int : int.tryParse('${j['id']}') ?? 0,
+      id: (j['id'] ?? 0) is int
+          ? j['id'] as int
+          : int.tryParse('${j['id']}') ?? 0,
       rubbingId: (j['rubbing_id'] ?? 0) is int
           ? j['rubbing_id'] as int
           : int.tryParse('${j['rubbing_id']}') ?? 0,
@@ -196,18 +210,23 @@ class VideoResult {
 
 /// 示范老师（index/home-page/teacher-detail）
 class Teacher {
-  Teacher({required this.id, this.name = '', this.avatar = '', this.title = ''});
+  Teacher({
+    required this.id,
+    this.name = '',
+    this.avatar = '',
+    this.title = '',
+  });
   final int id;
   final String name;
   final String avatar;
   final String title;
 
   factory Teacher.fromJson(Map<String, dynamic> j) => Teacher(
-        id: int.tryParse('${j['id'] ?? 0}') ?? 0,
-        name: (j['name'] ?? '').toString(),
-        avatar: (j['avatar'] ?? '').toString(),
-        title: (j['title'] ?? '').toString(),
-      );
+    id: int.tryParse('${j['id'] ?? 0}') ?? 0,
+    name: (j['name'] ?? '').toString(),
+    avatar: (j['avatar'] ?? '').toString(),
+    title: (j['title'] ?? '').toString(),
+  );
 }
 
 /// 字典搜索结果
@@ -227,13 +246,17 @@ class DictResult {
   final List<String> images;
 
   factory DictResult.fromData(Map<String, dynamic> data) {
-    final info = Map<String, dynamic>.from(data['wordInfo'] as Map? ?? const {});
+    final info = Map<String, dynamic>.from(
+      data['wordInfo'] as Map? ?? const {},
+    );
     final wordMaps = (data['words'] as List? ?? const []).cast<Map>();
     final words = wordMaps
-        .map((e) => ApiImage.resolve(
-              e['pic'] ?? e['hd_pic'],
-              domain: data['resource_domain']?.toString(),
-            ))
+        .map(
+          (e) => ApiImage.resolve(
+            e['pic'] ?? e['hd_pic'],
+            domain: data['resource_domain']?.toString(),
+          ),
+        )
         .where((s) => s.isNotEmpty)
         .toList();
     return DictResult(
@@ -271,10 +294,10 @@ class SortCategory {
   final int id;
 
   factory SortCategory.fromJson(Map<String, dynamic> j) => SortCategory(
-        title: j['title']?.toString() ?? '',
-        type: int.tryParse('${j['type'] ?? 0}') ?? 0,
-        id: int.tryParse('${j['id'] ?? 0}') ?? 0,
-      );
+    title: j['title']?.toString() ?? '',
+    type: int.tryParse('${j['type'] ?? 0}') ?? 0,
+    id: int.tryParse('${j['id'] ?? 0}') ?? 0,
+  );
 }
 
 /// 书家分组（按朝代分组接口）。
@@ -284,7 +307,8 @@ class AuthorGroup {
   final List<MasterAuthor> authors;
 
   factory AuthorGroup.fromJson(Map<String, dynamic> j) {
-    final list = (j['auther'] as List? ?? const []).cast<Map<String, dynamic>>();
+    final list = (j['auther'] as List? ?? const [])
+        .cast<Map<String, dynamic>>();
     return AuthorGroup(
       title: j['title']?.toString() ?? '',
       authors: list.map(MasterAuthor.fromJson).toList(),
@@ -299,20 +323,25 @@ class MasterAuthor {
   final String name;
 
   factory MasterAuthor.fromJson(Map<String, dynamic> j) => MasterAuthor(
-        id: int.tryParse('${j['id'] ?? 0}') ?? 0,
-        name: j['name']?.toString() ?? '',
-      );
+    id: int.tryParse('${j['id'] ?? 0}') ?? 0,
+    name: j['name']?.toString() ?? '',
+  );
 }
 
 /// 分类内容分页结果。
 class RubbingPage {
-  RubbingPage({required this.items, required this.total, required this.currentPage});
+  RubbingPage({
+    required this.items,
+    required this.total,
+    required this.currentPage,
+  });
   final List<Rubbing> items;
   final int total;
   final int currentPage;
 
   factory RubbingPage.fromData(Map<String, dynamic> data) {
-    final list = (data['data'] as List? ?? const []).cast<Map<String, dynamic>>();
+    final list = (data['data'] as List? ?? const [])
+        .cast<Map<String, dynamic>>();
     return RubbingPage(
       items: list.map(Rubbing.fromJson).toList(),
       total: int.tryParse('${data['total'] ?? 0}') ?? 0,
@@ -340,23 +369,27 @@ class JiziWork {
   final String title;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'text': text,
-        'script': script,
-        'imageUrls': imageUrls,
-        'createdAt': createdAt.millisecondsSinceEpoch,
-        'title': title,
-      };
+    'id': id,
+    'text': text,
+    'script': script,
+    'imageUrls': imageUrls,
+    'createdAt': createdAt.millisecondsSinceEpoch,
+    'title': title,
+  };
 
   factory JiziWork.fromJson(Map<String, dynamic> j) => JiziWork(
-        id: j['id'].toString(),
-        text: j['text'].toString(),
-        script: j['script'].toString(),
-        imageUrls: (j['imageUrls'] as List? ?? const []).map((e) => e.toString()).toList(),
-        createdAt: DateTime.fromMillisecondsSinceEpoch(
-            int.tryParse('${j['createdAt']}') ?? DateTime.now().millisecondsSinceEpoch),
-        title: (j['title'] ?? '').toString(),
-      );
+    id: j['id'].toString(),
+    text: j['text'].toString(),
+    script: j['script'].toString(),
+    imageUrls: (j['imageUrls'] as List? ?? const [])
+        .map((e) => e.toString())
+        .toList(),
+    createdAt: DateTime.fromMillisecondsSinceEpoch(
+      int.tryParse('${j['createdAt']}') ??
+          DateTime.now().millisecondsSinceEpoch,
+    ),
+    title: (j['title'] ?? '').toString(),
+  );
 }
 
 /// 整帖页图（aenterRubbings → rubbing_list.pData）
@@ -377,12 +410,16 @@ class RubbingPageImage {
 
   /// 页码（从 1 开始，对应 pData.sort）
   final int sort;
+
   /// 整页图（当前显示：进入时 750x，后台换 1500x）
   final String pic;
+
   /// 整页高清（1500x）
   final String picFull;
+
   /// 整页快速档（750x，仅预载第一页用）
   final String picFast;
+
   /// 目录缩略图
   final String thumbPic;
   final double wide;
@@ -397,8 +434,14 @@ class RubbingPageImage {
       sort: int.tryParse('${j['sort'] ?? 0}') ?? 0,
       // 高清档 1500x
       pic: ApiImage.resolve('$base?imageMogr2/thumbnail/1500x', domain: domain),
-      picFull: ApiImage.resolve('$base?imageMogr2/thumbnail/1500x', domain: domain),
-      picFast: ApiImage.resolve('$base?imageMogr2/thumbnail/750x', domain: domain),
+      picFull: ApiImage.resolve(
+        '$base?imageMogr2/thumbnail/1500x',
+        domain: domain,
+      ),
+      picFast: ApiImage.resolve(
+        '$base?imageMogr2/thumbnail/750x',
+        domain: domain,
+      ),
       thumbPic: ApiImage.resolve(thumbRaw, domain: domain),
       wide: double.tryParse('${j['wide'] ?? 0}') ?? 0,
       high: double.tryParse('${j['high'] ?? 0}') ?? 0,
@@ -425,13 +468,13 @@ class WordCoord {
   final double y2;
 
   factory WordCoord.fromJson(Map<String, dynamic> j) => WordCoord(
-        id: int.tryParse('${j['id'] ?? 0}') ?? 0,
-        name: (j['word_name'] ?? '').toString(),
-        x1: double.tryParse('${j['x1'] ?? 0}') ?? 0,
-        x2: double.tryParse('${j['x2'] ?? 0}') ?? 0,
-        y1: double.tryParse('${j['y1'] ?? 0}') ?? 0,
-        y2: double.tryParse('${j['y2'] ?? 0}') ?? 0,
-      );
+    id: int.tryParse('${j['id'] ?? 0}') ?? 0,
+    name: (j['word_name'] ?? '').toString(),
+    x1: double.tryParse('${j['x1'] ?? 0}') ?? 0,
+    x2: double.tryParse('${j['x2'] ?? 0}') ?? 0,
+    y1: double.tryParse('${j['y1'] ?? 0}') ?? 0,
+    y2: double.tryParse('${j['y2'] ?? 0}') ?? 0,
+  );
 }
 
 /// Page-local coordinate bounds inferred from the supplied word coordinates.
@@ -475,14 +518,14 @@ class PageWords {
   final List<WordCoord> words;
 
   factory PageWords.fromJson(Map<String, dynamic> j) {
-    final list = (j['words_info'] as List? ?? const []).cast<Map<String, dynamic>>();
+    final list = (j['words_info'] as List? ?? const [])
+        .cast<Map<String, dynamic>>();
     return PageWords(
       pageId: int.tryParse('${j['id'] ?? 0}') ?? 0,
       words: list.map(WordCoord.fromJson).toList(),
     );
   }
 }
-
 
 /// 单字条目（bt/single/list 返回）
 class SingleWord {
@@ -510,7 +553,6 @@ class SingleWord {
       );
 }
 
-
 /// 字典搜字条目（tabletWord/search 的 words 数组）
 class DictWord {
   DictWord({
@@ -537,7 +579,6 @@ class DictWord {
       );
 }
 
-
 /// 老师示范视频条目。
 /// 两个来源：video 数组（video_id + rubbing_id，播放时按字取直链）
 /// 和 succinctly 数组（直接带 video_url 与视频名）。
@@ -554,6 +595,7 @@ class TeacherVideoItem {
   final int rubbingId;
   final String pic;
   final int teacherId;
+
   /// 完整视频直链（succinctly 来源才有）
   final String videoUrl;
   final String videoName;
@@ -588,10 +630,10 @@ class Imprint {
   final String cover;
 
   factory Imprint.fromJson(Map<String, dynamic> j) => Imprint(
-        id: int.tryParse('${j['id'] ?? 0}') ?? 0,
-        title: j['title']?.toString() ?? '',
-        cover: ApiImage.resolve(j['cover']),
-      );
+    id: int.tryParse('${j['id'] ?? 0}') ?? 0,
+    title: j['title']?.toString() ?? '',
+    cover: ApiImage.resolve(j['cover']),
+  );
 }
 
 /// 印谱详情（index/roll/list）

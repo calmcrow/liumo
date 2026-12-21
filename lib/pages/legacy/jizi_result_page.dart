@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+
 import '../../core/app_state.dart';
 import '../../core/theme.dart';
 import '../../data/repository.dart';
@@ -45,26 +46,29 @@ class _JiziResultPageState extends State<JiziResultPage> {
     for (final w in words) {
       byChar.putIfAbsent(w.word, () => w);
     }
-    final urls = chars.map((c) => byChar[c]?.pic ?? '').where((s) => s.isNotEmpty).toList();
+    final urls = chars
+        .map((c) => byChar[c]?.pic ?? '')
+        .where((s) => s.isNotEmpty)
+        .toList();
     if (urls.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('当前字库没有匹配的字，换个内容试试')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('当前字库没有匹配的字，换个内容试试')));
       return;
     }
-    await context.read<AppState>().store.saveWork(JiziWork(
-      id: DateTime.now().microsecondsSinceEpoch.toString(),
-      text: widget.text,
-      script: widget.script,
-      imageUrls: urls,
-      createdAt: DateTime.now(),
-      title: '${widget.category}·${widget.script}书',
-    ));
+    await context.read<AppState>().store.saveWork(
+      JiziWork(
+        id: DateTime.now().microsecondsSinceEpoch.toString(),
+        text: widget.text,
+        script: widget.script,
+        imageUrls: urls,
+        createdAt: DateTime.now(),
+        title: '${widget.category}·${widget.script}书',
+      ),
+    );
     if (!mounted) return;
     setState(() => _saved = true);
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('已保存到本地「我的集字」')),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('已保存到本地「我的集字」')));
   }
 
   @override
@@ -74,12 +78,18 @@ class _JiziResultPageState extends State<JiziResultPage> {
         title: const Text('生成集字'),
         actions: <Widget>[
           TextButton(
-            onPressed: _saved ? null : () async {
-              final words = await _words;
-              if (mounted) await _save(words);
-            },
-            child: Text(_saved ? '已保存' : '保存',
-                style: TextStyle(color: _saved ? AppTheme.inkLight : AppTheme.goldDark)),
+            onPressed: _saved
+                ? null
+                : () async {
+                    final words = await _words;
+                    if (mounted) await _save(words);
+                  },
+            child: Text(
+              _saved ? '已保存' : '保存',
+              style: TextStyle(
+                color: _saved ? AppTheme.inkLight : AppTheme.goldDark,
+              ),
+            ),
           ),
         ],
       ),
@@ -93,8 +103,10 @@ class _JiziResultPageState extends State<JiziResultPage> {
           return ListView(
             padding: const EdgeInsets.all(16),
             children: <Widget>[
-              Text('${widget.category} · ${widget.script}书 · ${widget.text.length} 字',
-                  style: const TextStyle(color: AppTheme.inkLight, fontSize: 13)),
+              Text(
+                '${widget.category} · ${widget.script}书 · ${widget.text.length} 字',
+                style: const TextStyle(color: AppTheme.inkLight, fontSize: 13),
+              ),
               const SizedBox(height: 12),
               ...widget.text.split('').map((c) {
                 final w = byChar[c];
@@ -103,12 +115,23 @@ class _JiziResultPageState extends State<JiziResultPage> {
                     width: 48,
                     height: 48,
                     child: w == null
-                        ? const Icon(Icons.help_outline, color: AppTheme.inkLight)
+                        ? const Icon(
+                            Icons.help_outline,
+                            color: AppTheme.inkLight,
+                          )
                         : RubbingImage(url: w.pic, radius: 6),
                   ),
-                  title: Text(c, style: const TextStyle(fontSize: 22, color: AppTheme.ink)),
-                  subtitle: Text(w == null ? '字库暂无此字' : '灵飞经 · 单字图',
-                      style: const TextStyle(fontSize: 12, color: AppTheme.inkLight)),
+                  title: Text(
+                    c,
+                    style: const TextStyle(fontSize: 22, color: AppTheme.ink),
+                  ),
+                  subtitle: Text(
+                    w == null ? '字库暂无此字' : '灵飞经 · 单字图',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppTheme.inkLight,
+                    ),
+                  ),
                 );
               }),
               const SizedBox(height: 20),

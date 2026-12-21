@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import '../core/remote_api.dart';
+
 import '../core/app_state.dart';
+import '../core/remote_api.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
 import '../widgets/common.dart';
@@ -39,8 +40,7 @@ class _TeacherVideosPageState extends State<TeacherVideosPage> {
   }
 
   void _load() {
-    _future =
-        context.read<AppState>().repo.teacherVideos(widget.teacherId);
+    _future = context.read<AppState>().repo.teacherVideos(widget.teacherId);
   }
 
   /// Video entries from the API carry no title, so resolve the rubbing's
@@ -55,12 +55,16 @@ class _TeacherVideosPageState extends State<TeacherVideosPage> {
       // are retried on the next rebuild of this list.
       if (_meta.containsKey(v.rubbingId)) continue;
       if (!_metaInFlight.add(v.rubbingId)) continue;
-      repo.rubbingMeta(v.rubbingId).then((m) {
-        if (!mounted) return;
-        setState(() => _meta[v.rubbingId] = m);
-      }).catchError((_) {}).whenComplete(() {
-        _metaInFlight.remove(v.rubbingId);
-      });
+      repo
+          .rubbingMeta(v.rubbingId)
+          .then((m) {
+            if (!mounted) return;
+            setState(() => _meta[v.rubbingId] = m);
+          })
+          .catchError((_) {})
+          .whenComplete(() {
+            _metaInFlight.remove(v.rubbingId);
+          });
     }
   }
 
@@ -77,37 +81,41 @@ class _TeacherVideosPageState extends State<TeacherVideosPage> {
           : const <WordItem>[];
       if (!mounted) return;
       if (words.isEmpty) {
-        Navigator.of(context).push(MaterialPageRoute<void>(
-          builder: (_) => VideoPlayerPage(
-            rubbingId: '',
-            wordsId: '',
-            word: v.videoName,
-            repo: context.read<AppState>().repo,
-            directUrl: v.videoUrl,
-            videoTitle: v.videoName,
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => VideoPlayerPage(
+              rubbingId: '',
+              wordsId: '',
+              word: v.videoName,
+              repo: context.read<AppState>().repo,
+              directUrl: v.videoUrl,
+              videoTitle: v.videoName,
+            ),
           ),
-        ));
+        );
         return;
       }
       final w = words.first;
-      Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => WordDetailPage(
-          word: w.word,
-          hdPic: w.hdPic,
-          emptyPic: w.emptyPic,
-          repo: context.read<AppState>().repo,
-          rubbingId: v.rubbingId.toString(),
-          wordsId: w.wid.toString(),
-          allWords: words,
-          rubbingTitle: _meta[v.rubbingId]?.title ?? v.videoName,
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => WordDetailPage(
+            word: w.word,
+            hdPic: w.hdPic,
+            emptyPic: w.emptyPic,
+            repo: context.read<AppState>().repo,
+            rubbingId: v.rubbingId.toString(),
+            wordsId: w.wid.toString(),
+            allWords: words,
+            rubbingTitle: _meta[v.rubbingId]?.title ?? v.videoName,
+          ),
         ),
-      ));
+      );
       return;
     }
     showDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => const Center(child: LoadingIndicator()),
+      builder: (_) => const Center(child: AppLoadingIndicator()),
     );
     try {
       final repo = context.read<AppState>().repo;
@@ -115,33 +123,36 @@ class _TeacherVideosPageState extends State<TeacherVideosPage> {
       if (!mounted) return;
       Navigator.of(context).pop();
       if (list.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('该碑帖暂无单字')),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('该碑帖暂无单字')));
         return;
       }
       final w = list.first;
-      final meta = _meta[v.rubbingId] ??
-          await repo.rubbingMeta(v.rubbingId).catchError((_) => Rubbing(id: 0, title: ''));
+      final meta =
+          _meta[v.rubbingId] ??
+          await repo
+              .rubbingMeta(v.rubbingId)
+              .catchError((_) => Rubbing(id: 0, title: ''));
       if (!mounted) return;
-      Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => WordDetailPage(
-          word: w.word,
-          hdPic: w.hdPic,
-          emptyPic: w.emptyPic,
-          repo: repo,
-          rubbingId: v.rubbingId.toString(),
-          wordsId: w.wid.toString(),
-          allWords: list,
-          rubbingTitle: meta.title.isEmpty ? w.word : meta.title,
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => WordDetailPage(
+            word: w.word,
+            hdPic: w.hdPic,
+            emptyPic: w.emptyPic,
+            repo: repo,
+            rubbingId: v.rubbingId.toString(),
+            wordsId: w.wid.toString(),
+            allWords: list,
+            rubbingTitle: meta.title.isEmpty ? w.word : meta.title,
+          ),
         ),
-      ));
+      );
     } catch (_) {
       if (!mounted) return;
       Navigator.of(context).pop();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('加载失败，请重试')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('加载失败，请重试')));
     }
   }
 
@@ -156,8 +167,10 @@ class _TeacherVideosPageState extends State<TeacherVideosPage> {
           _loadMeta(list);
           if (list.isEmpty) {
             return Center(
-              child: Text('暂无示范视频',
-                  style: const TextStyle(color: AppTheme.inkLight, fontSize: 13)),
+              child: Text(
+                '暂无示范视频',
+                style: const TextStyle(color: AppTheme.inkLight, fontSize: 13),
+              ),
             );
           }
           return GridView.builder(
@@ -188,19 +201,27 @@ class _TeacherVideosPageState extends State<TeacherVideosPage> {
                             child: _meta.containsKey(v.rubbingId)
                                 ? RubbingImage(
                                     url: ApiClient.imageUrl(
-                                        _meta[v.rubbingId]!.pic),
-                                    radius: 8)
+                                      _meta[v.rubbingId]!.pic,
+                                    ),
+                                    radius: 8,
+                                  )
                                 : const ColoredBox(
                                     color: Color(0xFFEFEAE1),
                                     child: Center(
-                                      child: Icon(Icons.auto_stories,
-                                          color: AppTheme.gold, size: 28),
+                                      child: Icon(
+                                        Icons.auto_stories,
+                                        color: AppTheme.gold,
+                                        size: 28,
+                                      ),
                                     ),
                                   ),
                           ),
                           const Center(
-                            child: Icon(Icons.play_circle_fill,
-                                color: Colors.white70, size: 44),
+                            child: Icon(
+                              Icons.play_circle_fill,
+                              color: Colors.white70,
+                              size: 44,
+                            ),
                           ),
                         ],
                       ),
@@ -208,12 +229,13 @@ class _TeacherVideosPageState extends State<TeacherVideosPage> {
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
                       child: Text(
-                        _meta[v.rubbingId]?.title ??
-                            v.videoName,
+                        _meta[v.rubbingId]?.title ?? v.videoName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                            fontSize: 11, color: AppTheme.ink),
+                          fontSize: 11,
+                          color: AppTheme.ink,
+                        ),
                       ),
                     ),
                   ],

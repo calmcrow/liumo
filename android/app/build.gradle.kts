@@ -1,7 +1,31 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
-    // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
+    // Apply the Flutter Gradle plugin after the Android Gradle plugin.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+val releaseKeyPropertiesFile = rootProject.file("key.properties")
+val releaseKeyProperties = Properties().apply {
+    if (releaseKeyPropertiesFile.isFile) {
+        releaseKeyPropertiesFile.inputStream().use { load(it) }
+    }
+}
+val requiredReleaseSigningProperties = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+val missingReleaseSigningProperties = requiredReleaseSigningProperties.filter {
+    releaseKeyProperties.getProperty(it).isNullOrBlank()
+}
+val releaseStoreFile = releaseKeyProperties.getProperty("storeFile")
+    ?.takeIf { it.isNotBlank() }
+    ?.let { rootProject.file(it) }
+if (releaseKeyPropertiesFile.isFile &&
+    (missingReleaseSigningProperties.isNotEmpty() || releaseStoreFile?.isFile != true)
+) {
+    throw GradleException(
+        "Invalid android/key.properties: provide non-empty storeFile, storePassword, " +
+            "keyAlias and keyPassword, and ensure storeFile exists.",
+    )
 }
 
 android {
@@ -15,10 +39,7 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "io.github.calmcrow.liumo"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
@@ -29,11 +50,33 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (releaseKeyPropertiesFile.isFile) {
+            create("release") {
+                storeFile = releaseStoreFile
+                storePassword = releaseKeyProperties.getProperty("storePassword")
+                keyAlias = releaseKeyProperties.getProperty("keyAlias")
+                keyPassword = releaseKeyProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            if (!releaseKeyPropertiesFile.isFile) {
+                throw GradleException(
+                    "Release signing is not configured. Create android/key.properties with " +
+                        "storeFile, storePassword, keyAlias and keyPassword.",
+                )
+            }
+            signingConfig = signingConfigs.getByName("release")
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
         }
     }
 }
@@ -46,13 +89,4 @@ kotlin {
 
 flutter {
     source = "../.."
-}
-
-android {
-    externalNativeBuild {
-        cmake {
-            path = file("src/main/cpp/CMakeLists.txt")
-            version = "3.22.1"
-        }
-    }
 }

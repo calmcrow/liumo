@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../core/remote_api.dart';
 import '../core/theme.dart';
 import '../data/repository.dart';
@@ -55,8 +56,10 @@ class _SingleListPageState extends State<SingleListPage> {
         builder: (list) {
           if (list.isEmpty) {
             return Center(
-              child: Text('${widget.title} 暂无收录的单字',
-                  style: const TextStyle(color: AppTheme.inkLight, fontSize: 13)),
+              child: Text(
+                '${widget.title} 暂无收录的单字',
+                style: const TextStyle(color: AppTheme.inkLight, fontSize: 13),
+              ),
             );
           }
           return GridView.builder(
@@ -72,13 +75,15 @@ class _SingleListPageState extends State<SingleListPage> {
               final sw = list[i];
               return InkWell(
                 onTap: () {
-                  Navigator.of(context).push(MaterialPageRoute<void>(
-                    builder: (_) => WordDetailPage(
-                      word: sw.word,
-                      hdPic: sw.pic,
-                      repo: widget.repo,
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => WordDetailPage(
+                        word: sw.word,
+                        hdPic: sw.pic,
+                        repo: widget.repo,
+                      ),
                     ),
-                  ));
+                  );
                 },
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -86,18 +91,28 @@ class _SingleListPageState extends State<SingleListPage> {
                     Expanded(
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(8),
-                        child: RubbingImage(url: ApiClient.imageUrl(sw.pic), radius: 8),
+                        child: RubbingImage(
+                          url: ApiClient.imageUrl(sw.pic),
+                          radius: 8,
+                        ),
                       ),
                     ),
                     const SizedBox(height: 6),
-                    Text(sw.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 13, color: AppTheme.ink)),
-                    Text(sw.author,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 11, color: AppTheme.inkLight)),
+                    Text(
+                      sw.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 13, color: AppTheme.ink),
+                    ),
+                    Text(
+                      sw.author,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: AppTheme.inkLight,
+                      ),
+                    ),
                   ],
                 ),
               );

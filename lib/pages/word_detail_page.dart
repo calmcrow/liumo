@@ -2,25 +2,26 @@
 
 import 'dart:io';
 
-import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 import 'package:http/http.dart' as http;
+import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:provider/provider.dart';
+
 import '../core/app_state.dart';
 import '../core/remote_api.dart';
 import '../core/theme.dart';
 import '../data/repository.dart';
 import '../models/models.dart';
 import '../widgets/common.dart';
-import 'same_word_page.dart';
 import 'rubbing_browse_page.dart';
+import 'same_word_page.dart';
 import 'video_player_page.dart';
 
 /// 辅助线样式：田字格 / 米字格 / 九宫格
 enum GuideStyle {
   none,
-  tian,   // 田字格（外框 + 十字）
-  mi,     // 米字格（外框 + 十字 + 双对角线）
+  tian, // 田字格（外框 + 十字）
+  mi, // 米字格（外框 + 十字 + 双对角线）
   jiuGong, // 九宫格（外框 + 3x3 虚线）
 }
 
@@ -46,6 +47,7 @@ class WordDetailPage extends StatefulWidget {
   final Repository repo;
   final String rubbingId;
   final String wordsId;
+
   /// 碑帖标题（去原帖时整帖页标题）
   final String rubbingTitle;
   final List<WordItem> allWords;
@@ -90,7 +92,9 @@ class _WordDetailPageState extends State<WordDetailPage> {
     _emptyPic = widget.emptyPic;
     _wordsId = widget.wordsId;
     if (_stripWords.isNotEmpty && widget.wordsId.isNotEmpty) {
-      final idx = _stripWords.indexWhere((w) => w.wid.toString() == widget.wordsId);
+      final idx = _stripWords.indexWhere(
+        (w) => w.wid.toString() == widget.wordsId,
+      );
       if (idx >= 0) _currentIndex = idx;
     }
     _loadWordData();
@@ -98,18 +102,23 @@ class _WordDetailPageState extends State<WordDetailPage> {
     _stripController = ScrollController();
     // Fallback: when the parent passed no word list, load it to locate this word.
     if (_stripWords.isEmpty && widget.rubbingId.isNotEmpty) {
-      widget.repo.words(int.tryParse(widget.rubbingId) ?? 0).then((list) {
-        if (!mounted || list.isEmpty) return;
-        _loadedWords = list;
-        final idx = list.indexWhere((w) => w.wid.toString() == _wordsId);
-        setState(() => _currentIndex = idx >= 0 ? idx : 0);
-        _precacheNeighbors();
-        _scrollCurrentIntoView();
-      }).catchError((_) {});
+      widget.repo
+          .words(int.tryParse(widget.rubbingId) ?? 0)
+          .then((list) {
+            if (!mounted || list.isEmpty) return;
+            _loadedWords = list;
+            final idx = list.indexWhere((w) => w.wid.toString() == _wordsId);
+            setState(() => _currentIndex = idx >= 0 ? idx : 0);
+            _precacheNeighbors();
+            _scrollCurrentIntoView();
+          })
+          .catchError((_) {});
     }
     // Center the current word on first entry, whether the list came from the
     // parent or the fallback loader. The post-frame callback waits for layout.
-    WidgetsBinding.instance.addPostFrameCallback((_) => _scrollCurrentIntoView());
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _scrollCurrentIntoView(),
+    );
   }
 
   /// 兜底加载的字列表（父级未传 allWords 时使用）
@@ -125,7 +134,7 @@ class _WordDetailPageState extends State<WordDetailPage> {
       if (i < 0 || i >= _stripWords.length) continue;
       final pic = _stripWords[i].pic;
       if (pic.isEmpty) continue;
-      precacheImage(NetworkImage(pic), context, onError: (_, __) {});
+      precacheImage(NetworkImage(pic), context, onError: (_, _) {});
     }
   }
 
@@ -159,7 +168,9 @@ class _WordDetailPageState extends State<WordDetailPage> {
     if (c == null || !c.hasClients) {
       if (retries > 0) {
         Future.delayed(const Duration(milliseconds: 120), () {
-          if (mounted) _scrollStrip(retries: retries - 1);
+          if (mounted) {
+            _scrollStrip(retries: retries - 1);
+          }
         });
       }
       return;
@@ -179,25 +190,25 @@ class _WordDetailPageState extends State<WordDetailPage> {
         : widget.repo.wordVideo(widget.rubbingId, _wordsId);
     _teacherFuture = _wordsId.isEmpty
         ? null
-        : widget.repo.wordVideo(widget.rubbingId, _wordsId).then((v) =>
-            widget.repo.teacherDetail(v.teacherId));
+        : _videoFuture!.then((v) => widget.repo.teacherDetail(v.teacherId));
   }
 
   void _openVideo() {
     if (widget.rubbingId.isEmpty || _wordsId.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('该字暂时无法播放示范视频')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('该字暂时无法播放示范视频')));
       return;
     }
-    Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => VideoPlayerPage(
-        rubbingId: widget.rubbingId,
-        wordsId: _wordsId,
-        word: _word,
-        repo: widget.repo,
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => VideoPlayerPage(
+          rubbingId: widget.rubbingId,
+          wordsId: _wordsId,
+          word: _word,
+          repo: widget.repo,
+        ),
       ),
-    ));
+    );
   }
 
   /// 去原帖：返回整帖页并用红框高亮该字。
@@ -211,17 +222,18 @@ class _WordDetailPageState extends State<WordDetailPage> {
     // 没有父级回调（从字典/搜字页进来的）：替换当前页为该字所属碑帖的整帖页并高亮
     final rid = int.tryParse(widget.rubbingId) ?? 0;
     if (rid > 0) {
-      Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
-        builder: (_) => RubbingBrowsePage(
-          rubbingId: rid,
-          title: widget.rubbingTitle.isEmpty ? '原帖' : widget.rubbingTitle,
-          highlightWordId: wid,
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(
+          builder: (_) => RubbingBrowsePage(
+            rubbingId: rid,
+            title: widget.rubbingTitle.isEmpty ? '原帖' : widget.rubbingTitle,
+            highlightWordId: wid,
+          ),
         ),
-      ));
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('该字暂无所属碑帖信息')),
       );
+    } else {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('该字暂无所属碑帖信息')));
     }
   }
 
@@ -233,9 +245,8 @@ class _WordDetailPageState extends State<WordDetailPage> {
     final state = context.read<AppState>();
     state.toggleFavorite('word:${widget.rubbingId}:$_wordsId');
     setState(() {});
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(_isFav ? '已收藏' : '已取消收藏')),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(_isFav ? '已收藏' : '已取消收藏')));
   }
 
   /// 下载当前单字大图（hd_pic）到本地文档目录。
@@ -245,7 +256,7 @@ class _WordDetailPageState extends State<WordDetailPage> {
     showDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => const Center(child: LoadingIndicator()),
+      builder: (_) => const Center(child: AppLoadingIndicator()),
     );
     try {
       final resp = await http.get(Uri.parse(url));
@@ -253,8 +264,11 @@ class _WordDetailPageState extends State<WordDetailPage> {
       // 扩展名：从 URL 推断（默认 jpg）
       String ext = '.jpg';
       final path = url.split('?').first.toLowerCase();
-      if (path.endsWith('.png')) ext = '.png';
-      else if (path.endsWith('.webp')) ext = '.webp';
+      if (path.endsWith('.png')) {
+        ext = '.png';
+      } else if (path.endsWith('.webp')) {
+        ext = '.webp';
+      }
       final baseDir = await getApplicationDocumentsDirectory();
       final dir = Directory('${baseDir.path}/zsbt/words');
       if (!dir.existsSync()) dir.createSync(recursive: true);
@@ -263,15 +277,13 @@ class _WordDetailPageState extends State<WordDetailPage> {
       await file.writeAsBytes(resp.bodyBytes);
       if (!mounted) return;
       Navigator.of(context).pop();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('已保存：${file.path}')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('已保存：${file.path}')));
     } catch (e) {
       if (!mounted) return;
       Navigator.of(context).pop();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('下载失败：$e')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('下载失败：$e')));
     }
   }
 
@@ -289,18 +301,23 @@ class _WordDetailPageState extends State<WordDetailPage> {
               title: Text('查相同字「$_word」'),
               onTap: () {
                 Navigator.pop(context);
-                Navigator.of(context).push(MaterialPageRoute<void>(
-                  builder: (_) => SameWordPage(
-                    word: _word,
-                    repo: widget.repo,
-                    rubbingId: widget.rubbingId,
-                    wordsId: _wordsId,
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => SameWordPage(
+                      word: _word,
+                      repo: widget.repo,
+                      rubbingId: widget.rubbingId,
+                      wordsId: _wordsId,
+                    ),
                   ),
-                ));
+                );
               },
             ),
             ListTile(
-              leading: const Icon(Icons.format_list_bulleted, color: AppTheme.goldDark),
+              leading: const Icon(
+                Icons.format_list_bulleted,
+                color: AppTheme.goldDark,
+              ),
               title: const Text('同部首字'),
               onTap: () {
                 Navigator.pop(context);
@@ -308,7 +325,10 @@ class _WordDetailPageState extends State<WordDetailPage> {
               },
             ),
             ListTile(
-              leading: const Icon(Icons.account_tree_outlined, color: AppTheme.goldDark),
+              leading: const Icon(
+                Icons.account_tree_outlined,
+                color: AppTheme.goldDark,
+              ),
               title: const Text('同结构字'),
               onTap: () {
                 Navigator.pop(context);
@@ -337,47 +357,58 @@ class _WordDetailPageState extends State<WordDetailPage> {
             children: <Widget>[
               Padding(
                 padding: const EdgeInsets.all(12),
-                child: Text('$label「$_word」的同$label字',
-                    style: const TextStyle(
-                        fontSize: 15, fontWeight: FontWeight.w700, color: AppTheme.ink)),
+                child: Text(
+                  '$label「$_word」的同$label字',
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.ink,
+                  ),
+                ),
               ),
               Expanded(
                 child: FutureBuilder<List<DictWord>>(
                   future: widget.repo.searchWord(query, chirographyId: 6),
                   builder: (context, snap) {
                     if (snap.connectionState == ConnectionState.waiting) {
-                      return const Center(child: LoadingIndicator());
+                      return const Center(child: AppLoadingIndicator());
                     }
                     final list = snap.data ?? const <DictWord>[];
                     if (list.isEmpty) {
                       return Center(
-                        child: Text('暂无同$label的字',
-                            style: const TextStyle(
-                                fontSize: 13, color: AppTheme.inkLight)),
+                        child: Text(
+                          '暂无同$label的字',
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: AppTheme.inkLight,
+                          ),
+                        ),
                       );
                     }
                     return GridView.builder(
                       padding: const EdgeInsets.all(12),
                       gridDelegate:
                           const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 3,
-                        childAspectRatio: 0.8,
-                        crossAxisSpacing: 10,
-                        mainAxisSpacing: 10,
-                      ),
+                            crossAxisCount: 3,
+                            childAspectRatio: 0.8,
+                            crossAxisSpacing: 10,
+                            mainAxisSpacing: 10,
+                          ),
                       itemCount: list.length,
                       itemBuilder: (context, i) {
                         final w = list[i];
                         return InkWell(
                           onTap: () {
                             Navigator.pop(context);
-                            Navigator.of(context).push(MaterialPageRoute<void>(
-                              builder: (_) => SameWordPage(
-                                word: w.word,
-                                repo: widget.repo,
-                                rubbingId: w.rubbingId.toString(),
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => SameWordPage(
+                                  word: w.word,
+                                  repo: widget.repo,
+                                  rubbingId: w.rubbingId.toString(),
+                                ),
                               ),
-                            ));
+                            );
                           },
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -386,15 +417,21 @@ class _WordDetailPageState extends State<WordDetailPage> {
                                 child: ClipRRect(
                                   borderRadius: BorderRadius.circular(6),
                                   child: RubbingImage(
-                                      url: ApiClient.imageUrl(w.pic), radius: 6),
+                                    url: ApiClient.imageUrl(w.pic),
+                                    radius: 6,
+                                  ),
                                 ),
                               ),
                               const SizedBox(height: 4),
-                              Text(w.title,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                      fontSize: 11, color: AppTheme.ink)),
+                              Text(
+                                w.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: AppTheme.ink,
+                                ),
+                              ),
                             ],
                           ),
                         );
@@ -420,8 +457,10 @@ class _WordDetailPageState extends State<WordDetailPage> {
         title: Text(_word),
         actions: <Widget>[
           IconButton(
-            icon: Icon(_isFav ? Icons.star : Icons.star_border,
-                color: _isFav ? AppTheme.goldDark : null),
+            icon: Icon(
+              _isFav ? Icons.star : Icons.star_border,
+              color: _isFav ? AppTheme.goldDark : null,
+            ),
             tooltip: '收藏',
             onPressed: _toggleFav,
           ),
@@ -448,15 +487,22 @@ class _WordDetailPageState extends State<WordDetailPage> {
                       FadeInNetworkImage(
                         url: imgUrl,
                         fit: BoxFit.contain,
-                        errorBuilder: (_, __, ___) => const Center(
-                          child: Icon(Icons.help_outline,
-                              size: 60, color: AppTheme.inkLight),
+                        errorBuilder: (_, _, _) => const Center(
+                          child: Icon(
+                            Icons.help_outline,
+                            size: 60,
+                            color: AppTheme.inkLight,
+                          ),
                         ),
                       )
                     else
                       const Center(
-                        child: Icon(Icons.help_outline,
-                            size: 60, color: AppTheme.inkLight)),
+                        child: Icon(
+                          Icons.help_outline,
+                          size: 60,
+                          color: AppTheme.inkLight,
+                        ),
+                      ),
                     if (_guideOn && _guideStyle != GuideStyle.none)
                       CustomPaint(
                         painter: _GuidePainter(
@@ -481,11 +527,21 @@ class _WordDetailPageState extends State<WordDetailPage> {
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
             child: Row(
               children: <Widget>[
-                Text('共：${_stripWords.length}个字',
-                    style: const TextStyle(fontSize: 12, color: AppTheme.inkLight)),
+                Text(
+                  '共：${_stripWords.length}个字',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppTheme.inkLight,
+                  ),
+                ),
                 const Spacer(),
-                Text(_currentIndex > 0 ? '第 ${_currentIndex + 1} 字' : '',
-                    style: const TextStyle(fontSize: 12, color: AppTheme.inkLight)),
+                Text(
+                  _currentIndex > 0 ? '第 ${_currentIndex + 1} 字' : '',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppTheme.inkLight,
+                  ),
+                ),
               ],
             ),
           ),
@@ -498,15 +554,23 @@ class _WordDetailPageState extends State<WordDetailPage> {
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: <Widget>[
                 _funcBtn(Icons.undo, '去原帖', _goOriginal),
-                _funcBtn(Icons.grid_on, '辅助线', () => setState(() {
-                  _guideOpen = true;
-                  // First open: show the default style immediately.
-                  if (!_guideOn && _guideStyle != GuideStyle.none) {
-                    _guideOn = true;
-                  }
-                })),
+                _funcBtn(
+                  Icons.grid_on,
+                  '辅助线',
+                  () => setState(() {
+                    _guideOpen = true;
+                    // First open: show the default style immediately.
+                    if (!_guideOn && _guideStyle != GuideStyle.none) {
+                      _guideOn = true;
+                    }
+                  }),
+                ),
                 if (_emptyPic.isNotEmpty)
-                  _funcBtn(Icons.contrast, '黑白', () => setState(() => _blackWhite = !_blackWhite)),
+                  _funcBtn(
+                    Icons.contrast,
+                    '黑白',
+                    () => setState(() => _blackWhite = !_blackWhite),
+                  ),
                 _funcBtn(Icons.search, '查字典', _showDictionaryMenu),
               ],
             ),
@@ -521,7 +585,7 @@ class _WordDetailPageState extends State<WordDetailPage> {
               if (snap.connectionState == ConnectionState.waiting) {
                 return const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-                  child: LoadingIndicator(),
+                  child: AppLoadingIndicator(),
                 );
               }
               if (snap.hasError) {
@@ -529,11 +593,20 @@ class _WordDetailPageState extends State<WordDetailPage> {
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Row(
                     children: <Widget>[
-                      const Icon(Icons.cloud_off, size: 18, color: AppTheme.inkLight),
+                      const Icon(
+                        Icons.cloud_off,
+                        size: 18,
+                        color: AppTheme.inkLight,
+                      ),
                       const SizedBox(width: 8),
                       const Expanded(
-                        child: Text('释义需要网络，当前无法获取',
-                            style: TextStyle(fontSize: 13, color: AppTheme.inkLight)),
+                        child: Text(
+                          '释义需要网络，当前无法获取',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: AppTheme.inkLight,
+                          ),
+                        ),
                       ),
                       TextButton(
                         onPressed: () => setState(() => _loadWordData()),
@@ -545,46 +618,66 @@ class _WordDetailPageState extends State<WordDetailPage> {
               }
               final data = snap.data!;
               return Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                children: <Widget>[
-                  Container(
-                    width: 44,
-                    height: 44,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFEFEAE1),
-                      borderRadius: BorderRadius.circular(8),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Row(
+                  children: <Widget>[
+                    Container(
+                      width: 44,
+                      height: 44,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFEFEAE1),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        _word,
+                        style: const TextStyle(
+                          fontSize: 24,
+                          color: AppTheme.ink,
+                        ),
+                      ),
                     ),
-                    child: Text(_word,
-                        style: const TextStyle(fontSize: 24, color: AppTheme.ink)),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        if (data.pinyin.isNotEmpty)
-                          Text('拼音：${data.pinyin}',
-                              style: const TextStyle(fontSize: 14, color: AppTheme.ink)),
-                        if (data.variant.isNotEmpty)
-                          Text('异体：${data.variant}',
-                              style: const TextStyle(fontSize: 13, color: AppTheme.ink)),
-                      ],
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          if (data.pinyin.isNotEmpty)
+                            Text(
+                              '拼音：${data.pinyin}',
+                              style: const TextStyle(
+                                fontSize: 14,
+                                color: AppTheme.ink,
+                              ),
+                            ),
+                          if (data.variant.isNotEmpty)
+                            Text(
+                              '异体：${data.variant}',
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: AppTheme.ink,
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
-              ),
-            );
+                  ],
+                ),
+              );
             },
           ),
           const SizedBox(height: 16),
           if (_stripWords.isNotEmpty) ...<Widget>[
             const Padding(
               padding: EdgeInsets.fromLTRB(16, 8, 16, 8),
-              child: Text('同帖单字',
-                  style: TextStyle(
-                      fontSize: 15, fontWeight: FontWeight.w700, color: AppTheme.ink)),
+              child: Text(
+                '同帖单字',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: AppTheme.ink,
+                ),
+              ),
             ),
             _wordStrip(),
           ],
@@ -609,7 +702,10 @@ class _WordDetailPageState extends State<WordDetailPage> {
         children: <Widget>[
           Row(
             children: <Widget>[
-              const Text('透明', style: TextStyle(fontSize: 13, color: AppTheme.ink)),
+              const Text(
+                '透明',
+                style: TextStyle(fontSize: 13, color: AppTheme.ink),
+              ),
               Expanded(
                 child: Slider(
                   value: _guideOpacity,
@@ -618,8 +714,10 @@ class _WordDetailPageState extends State<WordDetailPage> {
                   onChanged: (v) => setState(() => _guideOpacity = v),
                 ),
               ),
-              Text('${(_guideOpacity * 100).round()}',
-                  style: const TextStyle(fontSize: 12, color: AppTheme.inkLight)),
+              Text(
+                '${(_guideOpacity * 100).round()}',
+                style: const TextStyle(fontSize: 12, color: AppTheme.inkLight),
+              ),
               Switch(
                 value: _guideOn,
                 onChanged: (v) => setState(() => _guideOn = v),
@@ -633,9 +731,17 @@ class _WordDetailPageState extends State<WordDetailPage> {
           const SizedBox(height: 4),
           Row(
             children: <Widget>[
-              const Text('颜色', style: TextStyle(fontSize: 13, color: AppTheme.ink)),
+              const Text(
+                '颜色',
+                style: TextStyle(fontSize: 13, color: AppTheme.ink),
+              ),
               const SizedBox(width: 12),
-              ...<Color>[Colors.black, AppTheme.seal, Colors.blue, Colors.green].map((c) {
+              ...<Color>[
+                Colors.black,
+                AppTheme.seal,
+                Colors.blue,
+                Colors.green,
+              ].map((c) {
                 final active = c == _guideColor;
                 return GestureDetector(
                   onTap: () => setState(() => _guideColor = c),
@@ -717,8 +823,10 @@ class _WordDetailPageState extends State<WordDetailPage> {
           final hasVideo = vSnap.hasData && vSnap.data!.available;
           if (!hasVideo) {
             return _teacherCardShell(
-              child: const Text('暂无示范视频',
-                  style: TextStyle(fontSize: 14, color: AppTheme.inkLight)),
+              child: const Text(
+                '暂无示范视频',
+                style: TextStyle(fontSize: 14, color: AppTheme.inkLight),
+              ),
             );
           }
           // 有视频：显示老师信息 + 播放
@@ -741,7 +849,7 @@ class _WordDetailPageState extends State<WordDetailPage> {
                               width: 44,
                               height: 44,
                               fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => _avatarPlaceholder(),
+                              errorBuilder: (_, _, _) => _avatarPlaceholder(),
                             )
                           : _avatarPlaceholder(),
                     ),
@@ -750,7 +858,10 @@ class _WordDetailPageState extends State<WordDetailPage> {
                       child: Text(
                         name,
                         style: const TextStyle(
-                            fontSize: 15, fontWeight: FontWeight.w600, color: AppTheme.ink),
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.ink,
+                        ),
                       ),
                     ),
                     ElevatedButton.icon(
@@ -760,7 +871,9 @@ class _WordDetailPageState extends State<WordDetailPage> {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFF1E2A38),
                         foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
                       ),
                     ),
                   ],
@@ -788,11 +901,14 @@ class _WordDetailPageState extends State<WordDetailPage> {
   }
 
   Widget _avatarPlaceholder() => Container(
-        width: 44,
-        height: 44,
-        decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFFEFEAE1)),
-        child: const Icon(Icons.person, color: AppTheme.goldDark),
-      );
+    width: 44,
+    height: 44,
+    decoration: const BoxDecoration(
+      shape: BoxShape.circle,
+      color: Color(0xFFEFEAE1),
+    ),
+    child: const Icon(Icons.person, color: AppTheme.goldDark),
+  );
 
   /// Horizontal word strip: the current word is highlighted and auto-centered.
   Widget _wordStrip() {
@@ -803,7 +919,7 @@ class _WordDetailPageState extends State<WordDetailPage> {
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 16),
         itemCount: _stripWords.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
         itemBuilder: (context, i) {
           final w = _stripWords[i];
           final active = i == _currentIndex;
@@ -835,47 +951,55 @@ class _WordDetailPageState extends State<WordDetailPage> {
   void _openFullScreen() {
     final url = _currentImageUrl;
     if (url.isEmpty) return;
-    Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => Scaffold(
-        backgroundColor: Colors.black,
-        appBar: AppBar(
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => Scaffold(
           backgroundColor: Colors.black,
-          foregroundColor: Colors.white,
-          title: Text(_word),
-          actions: <Widget>[
-            IconButton(
-              icon: const Icon(Icons.download_outlined),
-              tooltip: '下载单字图',
-              onPressed: _downloadWord,
-            ),
-          ],
-        ),
-        body: Center(
-          child: InteractiveViewer(
-            minScale: 1.0,
-            maxScale: 6.0,
-            child: Stack(
-              alignment: Alignment.center,
-              children: <Widget>[
-                Image.network(url, fit: BoxFit.contain,
-                    errorBuilder: (_, __, ___) => const Icon(
-                        Icons.broken_image, size: 64, color: Colors.white54)),
-                if (_guideOn && _guideStyle != GuideStyle.none)
-                  AspectRatio(
-                    aspectRatio: 1,
-                    child: CustomPaint(
-                      painter: _GuidePainter(
-                        style: _guideStyle,
-                        color: _guideColor.withValues(alpha: _guideOpacity),
-                      ),
+          appBar: AppBar(
+            backgroundColor: Colors.black,
+            foregroundColor: Colors.white,
+            title: Text(_word),
+            actions: <Widget>[
+              IconButton(
+                icon: const Icon(Icons.download_outlined),
+                tooltip: '下载单字图',
+                onPressed: _downloadWord,
+              ),
+            ],
+          ),
+          body: Center(
+            child: InteractiveViewer(
+              minScale: 1.0,
+              maxScale: 6.0,
+              child: Stack(
+                alignment: Alignment.center,
+                children: <Widget>[
+                  Image.network(
+                    url,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, _, _) => const Icon(
+                      Icons.broken_image,
+                      size: 64,
+                      color: Colors.white54,
                     ),
                   ),
-              ],
+                  if (_guideOn && _guideStyle != GuideStyle.none)
+                    AspectRatio(
+                      aspectRatio: 1,
+                      child: CustomPaint(
+                        painter: _GuidePainter(
+                          style: _guideStyle,
+                          color: _guideColor.withValues(alpha: _guideOpacity),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
         ),
       ),
-    ));
+    );
   }
 
   String get _currentImageUrl =>
@@ -890,11 +1014,17 @@ class _WordDetailPageState extends State<WordDetailPage> {
           Container(
             width: 40,
             height: 40,
-            decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFF1E2A38)),
+            decoration: const BoxDecoration(
+              shape: BoxShape.circle,
+              color: Color(0xFF1E2A38),
+            ),
             child: Icon(icon, color: Colors.white, size: 20),
           ),
           const SizedBox(height: 4),
-          Text(label, style: const TextStyle(fontSize: 11, color: AppTheme.ink)),
+          Text(
+            label,
+            style: const TextStyle(fontSize: 11, color: AppTheme.ink),
+          ),
         ],
       ),
     );
@@ -903,7 +1033,11 @@ class _WordDetailPageState extends State<WordDetailPage> {
 
 /// 辅助线绘制（与官方一致的几种格）。
 class _GuidePainter extends CustomPainter {
-  _GuidePainter({required this.style, required this.color, this.preview = false});
+  _GuidePainter({
+    required this.style,
+    required this.color,
+    this.preview = false,
+  });
   final GuideStyle style;
   final Color color;
   final bool preview;
@@ -930,14 +1064,17 @@ class _GuidePainter extends CustomPainter {
         t += dash + gap;
       }
     }
+
     void cross() {
       dashLine(Offset(w / 2, 0), Offset(w / 2, h));
       dashLine(Offset(0, h / 2), Offset(w, h / 2));
     }
+
     void diagonals() {
       dashLine(Offset(0, 0), Offset(w, h));
       dashLine(Offset(w, 0), Offset(0, h));
     }
+
     void nineGrid() {
       for (var i = 1; i < 3; i++) {
         dashLine(Offset(w * i / 3, 0), Offset(w * i / 3, h));

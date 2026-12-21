@@ -5,10 +5,11 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
+
 import '../core/app_state.dart';
 import '../core/theme.dart';
 import '../data/repository.dart';
@@ -31,8 +32,10 @@ class RubbingBrowsePage extends StatefulWidget {
   });
   final int rubbingId;
   final String title;
+
   /// 0=整帖长卷, 1=单字网格
   final int initialView;
+
   /// 打开后要高亮的字 id（去原帖用）
   final int highlightWordId;
 
@@ -45,6 +48,7 @@ class _RubbingBrowsePageState extends State<RubbingBrowsePage> {
   late final Future<List<RubbingPageImage>> _pagesFuture;
 
   final TransformationController _tc = TransformationController();
+
   /// 当前缩放（用于放大时切换高清图）
   final ValueNotifier<double> _scale = ValueNotifier<double>(1.0);
   final int _currentPage = 0;
@@ -68,6 +72,7 @@ class _RubbingBrowsePageState extends State<RubbingBrowsePage> {
   List<RubbingPageImage> _orderedPages = const <RubbingPageImage>[];
   int _lastFirst = -1;
   int _lastLast = -1;
+
   /// Bumped to rebuild only the page strip, never the InteractiveViewer.
   final ValueNotifier<int> _stripVersion = ValueNotifier<int>(0);
 
@@ -83,12 +88,14 @@ class _RubbingBrowsePageState extends State<RubbingBrowsePage> {
   // 单字视图：搜索/查词/排序
   final TextEditingController _wordSearch = TextEditingController();
   String _wordQuery = '';
+
   /// Sort mode of the word grid: original order, strokes (unsupported) or pinyin.
   String _wordSort = 'original';
   Map<String, String> _pinyin = const <String, String>{};
 
   /// 整帖数据(含页图)是否已全部加载好；未好时只显示中间一个加载卡片。
   bool _ready = false;
+
   /// 待执行的高亮字（等页图与字坐标都就绪后触发一次）
   bool _pendingHighlight = false;
 
@@ -108,10 +115,11 @@ class _RubbingBrowsePageState extends State<RubbingBrowsePage> {
       if (pages.isNotEmpty && pages.first.pic.isNotEmpty) {
         // precacheImage's context param is unused at runtime; pass the
         // captured State's context captured before the async gap.
+        if (!mounted) return pages;
         await precacheImage(
           Image.network(pages.first.pic).image,
           context,
-          onError: (_, __) {},
+          onError: (_, _) {},
         );
       }
       if (mounted) {
@@ -122,43 +130,56 @@ class _RubbingBrowsePageState extends State<RubbingBrowsePage> {
       return pages;
     });
     // Record a browse-history entry (home page shows recent rubbings).
-    _repo.rubbingMeta(widget.rubbingId).then((meta) {
-      if (!mounted) return;
-      context.read<AppState>().store
-          .addBrowseHistory(widget.rubbingId, meta.title, meta.pic)
-          .then((_) {
-        if (mounted) setState(() {});
-      });
-    }).catchError((_) {});
-    _repo.words(widget.rubbingId).then((list) {
-      if (mounted) setState(() => _all = list);
-      // Pinyin is needed only for pinyin sorting; load it in the background.
-      _repo.pinyinFor(list.map((w) => w.word)).then((map) {
-        if (mounted) setState(() => _pinyin = map);
-      }).catchError((_) {});
-    }).catchError((_) {});
+    _repo
+        .rubbingMeta(widget.rubbingId)
+        .then((meta) {
+          if (!mounted) return;
+          context
+              .read<AppState>()
+              .store
+              .addBrowseHistory(widget.rubbingId, meta.title, meta.pic)
+              .then((_) {
+                if (mounted) setState(() {});
+              });
+        })
+        .catchError((_) {});
+    _repo
+        .words(widget.rubbingId)
+        .then((list) {
+          if (mounted) setState(() => _all = list);
+        })
+        .catchError((_) {});
     // 字坐标：用于释文开关叠加
-    _repo.wordCoords(widget.rubbingId).then((pages) {
-      if (!mounted) return;
-      setState(() {
-        _coords = <int, List<WordCoord>>{
-          for (final p in pages) p.pageId: p.words,
-        };
-        _coordBounds = _buildCoordBounds(pages);
-      });
-      _tryApplyPendingHighlight();
-    }).catchError((_) {});
+    _repo
+        .wordCoords(widget.rubbingId)
+        .then((pages) {
+          if (!mounted) return;
+          setState(() {
+            _coords = <int, List<WordCoord>>{
+              for (final p in pages) p.pageId: p.words,
+            };
+            _coordBounds = _buildCoordBounds(pages);
+          });
+          _tryApplyPendingHighlight();
+        })
+        .catchError((_) {});
     // 限制图片缓存条目数，防止单次会话 fd/内存累积导致崩溃
     PaintingBinding.instance.imageCache.maximumSizeBytes = 200 << 20; // 200MB
     PaintingBinding.instance.imageCache.maximumSize = 100;
     _restoreViewState();
     _pendingHighlight = widget.highlightWordId > 0;
-    _repo.radicalNames().then((v) {
-      if (mounted) setState(() => _radicals = v);
-    }).catchError((_) {});
-    _repo.structureNames().then((v) {
-      if (mounted) setState(() => _structures = v);
-    }).catchError((_) {});
+    _repo
+        .radicalNames()
+        .then((v) {
+          if (mounted) setState(() => _radicals = v);
+        })
+        .catchError((_) {});
+    _repo
+        .structureNames()
+        .then((v) {
+          if (mounted) setState(() => _structures = v);
+        })
+        .catchError((_) {});
   }
 
   /// Build per-page coordinate bounds using the midpoint between neighbouring
@@ -192,8 +213,11 @@ class _RubbingBrowsePageState extends State<RubbingBrowsePage> {
         }
         left = (minX + nextMax) / 2;
       }
-      out[pages[i].pageId] =
-          PageCoordBounds.fromWords(words, leftBoundary: left, rightBoundary: right);
+      out[pages[i].pageId] = PageCoordBounds.fromWords(
+        words,
+        leftBoundary: left,
+        rightBoundary: right,
+      );
     }
     return out;
   }
@@ -227,10 +251,10 @@ class _RubbingBrowsePageState extends State<RubbingBrowsePage> {
     // content 坐标下的可视左边缘 = -tx / scale
     final leftContent = scale == 0 ? 0.0 : -tx / scale;
     context.read<AppState>().store.saveViewState(
-          widget.rubbingId,
-          leftContent,
-          scale,
-        );
+      widget.rubbingId,
+      leftContent,
+      scale,
+    );
   }
 
   /// Compute which pages are near the current viewport. ordered = left-to-right
@@ -247,7 +271,9 @@ class _RubbingBrowsePageState extends State<RubbingBrowsePage> {
     var first = ordered.length - 1;
     var last = 0;
     for (var i = 0; i < ordered.length; i++) {
-      final pw = heights * (ordered[i].high == 0 ? 1.0 : ordered[i].wide / ordered[i].high);
+      final pw =
+          heights *
+          (ordered[i].high == 0 ? 1.0 : ordered[i].wide / ordered[i].high);
       final pageLeft = acc;
       final pageRight = acc + pw;
       // Current viewport in content coords: [leftContent, leftContent + viewWidth/scale]
@@ -276,8 +302,8 @@ class _RubbingBrowsePageState extends State<RubbingBrowsePage> {
     }
     final tx = -(leftContent * scale);
     _tc.value = Matrix4.identity()
-      ..translate(tx, 0.0)
-      ..scale(scale);
+      ..translateByDouble(tx, 0.0, 0.0, 1.0)
+      ..scaleByDouble(scale, scale, scale, 1.0);
     // The transform changed the visible window; rebuild the lazy page slots.
     _stripVersion.value++;
   }
@@ -306,8 +332,12 @@ class _RubbingBrowsePageState extends State<RubbingBrowsePage> {
     final span = math.max(bounds.maxX - bounds.minX, 1.0);
     final left = (w.x1 - bounds.minX) / span * pageWidth;
     final right = (w.x2 - bounds.minX) / span * pageWidth;
-    return Rect.fromLTRB(left, w.y1 / bounds.maxY * height, right,
-        w.y2 / bounds.maxY * height);
+    return Rect.fromLTRB(
+      left,
+      w.y1 / bounds.maxY * height,
+      right,
+      w.y2 / bounds.maxY * height,
+    );
   }
 
   /// 去原帖后让该字进入可视范围（已可见则不动；否则调整变换包含它）。
@@ -322,7 +352,9 @@ class _RubbingBrowsePageState extends State<RubbingBrowsePage> {
     const margin = 24.0;
     final screenLeft = cx * scale + tx;
     final screenRight = (cx + cw) * scale + tx;
-    if (screenLeft >= margin && screenRight <= _viewWidth - margin) return; // 已可见
+    if (screenLeft >= margin && screenRight <= _viewWidth - margin) {
+      return; // 已可见
+    }
     // 把该字放到可视区中间
     final center = (cx + cw / 2) * scale;
     var newTx = _viewWidth / 2 - center;
@@ -330,8 +362,8 @@ class _RubbingBrowsePageState extends State<RubbingBrowsePage> {
     if (newTx > 0) newTx = 0;
     if (newTx < minTx) newTx = minTx;
     _tc.value = Matrix4.identity()
-      ..translate(newTx, m.getTranslation().y)
-      ..scale(scale);
+      ..translateByDouble(newTx, m.getTranslation().y, 0.0, 1.0)
+      ..scaleByDouble(scale, scale, scale, 1.0);
     _saveViewState();
   }
 
@@ -387,7 +419,9 @@ class _RubbingBrowsePageState extends State<RubbingBrowsePage> {
     final minTx = _viewWidth - _contentWidth * scale;
     if (tx > 0) tx = 0;
     if (tx < minTx) tx = minTx;
-    _tc.value = Matrix4.identity()..translate(tx, m.getTranslation().y)..scale(scale);
+    _tc.value = Matrix4.identity()
+      ..translateByDouble(tx, m.getTranslation().y, 0.0, 1.0)
+      ..scaleByDouble(scale, scale, scale, 1.0);
     _saveViewState();
     _stripVersion.value++;
   }
@@ -402,22 +436,24 @@ class _RubbingBrowsePageState extends State<RubbingBrowsePage> {
       }
     }
     if (w == null) return;
-    Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => WordDetailPage(
-        word: w!.word,
-        hdPic: w.hdPic,
-        emptyPic: w.emptyPic,
-        repo: _repo,
-        rubbingId: widget.rubbingId.toString(),
-        wordsId: w.wid.toString(),
-        rubbingTitle: widget.title,
-        allWords: _all,
-        onGoOriginal: (id) {
-          setState(() => _view = 0);
-          _highlightWord(id);
-        },
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => WordDetailPage(
+          word: w!.word,
+          hdPic: w.hdPic,
+          emptyPic: w.emptyPic,
+          repo: _repo,
+          rubbingId: widget.rubbingId.toString(),
+          wordsId: w.wid.toString(),
+          rubbingTitle: widget.title,
+          allWords: _all,
+          onGoOriginal: (id) {
+            setState(() => _view = 0);
+            _highlightWord(id);
+          },
+        ),
       ),
-    ));
+    );
   }
 
   /// 目录：底部弹出多页缩略图，点击后把长卷平移到对应页。
@@ -466,8 +502,13 @@ class _RubbingBrowsePageState extends State<RubbingBrowsePage> {
                           ),
                         ),
                         const SizedBox(height: 4),
-                        Text('${p.sort}',
-                            style: const TextStyle(fontSize: 12, color: AppTheme.ink)),
+                        Text(
+                          '${p.sort}',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppTheme.ink,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -486,10 +527,9 @@ class _RubbingBrowsePageState extends State<RubbingBrowsePage> {
   void _showHint(String msg) {
     final messenger = ScaffoldMessenger.of(context);
     messenger.hideCurrentSnackBar();
-    messenger.showSnackBar(SnackBar(
-      content: Text(msg),
-      duration: const Duration(seconds: 1),
-    ));
+    messenger.showSnackBar(
+      SnackBar(content: Text(msg), duration: const Duration(seconds: 1)),
+    );
   }
 
   /// 全屏：隐藏 AppBar 与底部导航（并关闭释文）；切换后按新布局重算变换。
@@ -508,43 +548,65 @@ class _RubbingBrowsePageState extends State<RubbingBrowsePage> {
   Future<void> _downloadWhole() async {
     if (_pages.isEmpty) return;
     final progress = ValueNotifier<String>('准备下载…');
+    late final BuildContext dialogContext;
     showDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => AlertDialog(
-        content: ValueListenableBuilder<String>(
-          valueListenable: progress,
-          builder: (context, v, _) => Row(
-            children: <Widget>[
-              const SizedBox(width: 20, height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2)),
-              const SizedBox(width: 16),
-              Expanded(child: Text(v, style: const TextStyle(fontSize: 13))),
-            ],
+      builder: (context) {
+        dialogContext = context;
+        return AlertDialog(
+          content: ValueListenableBuilder<String>(
+            valueListenable: progress,
+            builder: (context, v, _) => Row(
+              children: <Widget>[
+                const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+                const SizedBox(width: 16),
+                Expanded(child: Text(v, style: const TextStyle(fontSize: 13))),
+              ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
+    final client = http.Client();
+    final images = <ui.Image>[];
+    ui.Image? big;
+    ui.Picture? picture;
     try {
-      final client = http.Client();
       // 按 sort 降序拼（左→右：页1在最右 → 内容从左到右是 sort 大→小）
       final ordered = List<RubbingPageImage>.from(_pages)
         ..sort((a, b) => b.sort.compareTo(a.sort));
-      final images = <ui.Image>[];
+      final ratio = ordered.fold<double>(
+        0,
+        (sum, page) => sum + (page.high <= 0 ? 1 : page.wide / page.high),
+      );
+      // Keep the canvas below roughly 64 MP. This avoids retaining several
+      // full-resolution images and then allocating another unbounded bitmap.
+      final targetHeight = math.min(
+        2048,
+        math.max(256, math.sqrt(64 * 1024 * 1024 / ratio).floor()),
+      );
       for (var i = 0; i < ordered.length; i++) {
         progress.value = '下载中 ${i + 1}/${ordered.length}…';
-        final resp = await client.get(Uri.parse(ordered[i].pic));
+        final resp = await client
+            .get(Uri.parse(ordered[i].pic))
+            .timeout(const Duration(seconds: 30));
         if (resp.statusCode == 200) {
-          final codec = await ui.instantiateImageCodec(resp.bodyBytes);
+          final codec = await ui.instantiateImageCodec(
+            resp.bodyBytes,
+            targetHeight: targetHeight,
+          );
           final frame = await codec.getNextFrame();
           images.add(frame.image);
+          codec.dispose();
         }
       }
-      client.close();
       if (images.isEmpty) {
-        if (mounted) Navigator.of(context).pop();
-        _showHint('下载失败：没有可用的页图');
-        return;
+        throw StateError('没有可用的页图');
       }
       progress.value = '合成大图…';
       // 目标高度统一为第一张图的高；宽度按各自比例累加
@@ -566,13 +628,11 @@ class _RubbingBrowsePageState extends State<RubbingBrowsePage> {
         );
         x += w;
       }
-      final picture = recorder.endRecording();
-      final big = await picture.toImage(totalW, h);
+      picture = recorder.endRecording();
+      big = await picture.toImage(totalW, h);
       final bytes = await big.toByteData(format: ui.ImageByteFormat.png);
       if (bytes == null) {
-        if (mounted) Navigator.of(context).pop();
-        _showHint('合成失败');
-        return;
+        throw StateError('无法编码长图');
       }
       final baseDir = await getApplicationDocumentsDirectory();
       final dir = Directory('${baseDir.path}/zsbt');
@@ -581,16 +641,24 @@ class _RubbingBrowsePageState extends State<RubbingBrowsePage> {
       final safeTitle = widget.title.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
       final file = File('${dir.path}/$safeTitle.png');
       await file.writeAsBytes(bytes.buffer.asUint8List());
-      for (final im in images) {
-        im.dispose();
-      }
-      big.dispose();
       progress.value = '下载完成';
-      if (mounted) Navigator.of(context).pop();
-      _showHint('已保存：${file.path}');
+      if (dialogContext.mounted && Navigator.of(dialogContext).canPop()) {
+        Navigator.of(dialogContext).pop();
+      }
+      if (mounted) _showHint('已保存：${file.path}');
     } catch (e) {
-      if (mounted) Navigator.of(context).pop();
-      _showHint('下载失败：$e');
+      if (dialogContext.mounted && Navigator.of(dialogContext).canPop()) {
+        Navigator.of(dialogContext).pop();
+      }
+      if (mounted) _showHint('下载失败：$e');
+    } finally {
+      client.close();
+      for (final image in images) {
+        image.dispose();
+      }
+      big?.dispose();
+      picture?.dispose();
+      progress.dispose();
     }
   }
 
@@ -622,10 +690,19 @@ class _RubbingBrowsePageState extends State<RubbingBrowsePage> {
                       ),
                     if (cover.isNotEmpty) const SizedBox(width: 12),
                     Expanded(
-                      child: Text(widget.title,
-                          style: const TextStyle(
-                              fontSize: 18, fontWeight: FontWeight.w700, color: AppTheme.ink,
-                              fontFamilyFallback: <String>['Noto Sans CJK SC', 'PingFang SC', 'sans-serif'])),
+                      child: Text(
+                        widget.title,
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.ink,
+                          fontFamilyFallback: <String>[
+                            'Noto Sans CJK SC',
+                            'PingFang SC',
+                            'sans-serif',
+                          ],
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -633,18 +710,40 @@ class _RubbingBrowsePageState extends State<RubbingBrowsePage> {
                 Text(
                   intro.isEmpty ? '暂无简介' : intro,
                   style: const TextStyle(
-                      fontSize: 14, color: AppTheme.ink, height: 1.7,
-                      fontFamilyFallback: <String>['Noto Sans CJK SC', 'PingFang SC', 'sans-serif']),
+                    fontSize: 14,
+                    color: AppTheme.ink,
+                    height: 1.7,
+                    fontFamilyFallback: <String>[
+                      'Noto Sans CJK SC',
+                      'PingFang SC',
+                      'sans-serif',
+                    ],
+                  ),
                 ),
                 if (original.isNotEmpty) ...<Widget>[
                   const SizedBox(height: 18),
-                  const Text('碑帖原文',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.ink)),
+                  const Text(
+                    '碑帖原文',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.ink,
+                    ),
+                  ),
                   const SizedBox(height: 8),
-                  Text(original,
-                      style: const TextStyle(
-                          fontSize: 14, color: AppTheme.ink, height: 1.9,
-                          fontFamilyFallback: <String>['Noto Sans CJK SC', 'PingFang SC', 'sans-serif'])),
+                  Text(
+                    original,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      color: AppTheme.ink,
+                      height: 1.9,
+                      fontFamilyFallback: <String>[
+                        'Noto Sans CJK SC',
+                        'PingFang SC',
+                        'sans-serif',
+                      ],
+                    ),
+                  ),
                 ],
               ],
             );
@@ -658,19 +757,18 @@ class _RubbingBrowsePageState extends State<RubbingBrowsePage> {
     final state = context.read<AppState>();
     final id = 'rubbing:${widget.rubbingId}';
     final willAdd = !state.isFavorite(id);
-    if (willAdd) {
-      // Use the same standard cover as the featured row so both cards match.
-      final cover = await _repo.coverById(widget.rubbingId);
-      state.store.saveFavoriteRubbing(widget.rubbingId.toString(), <String, dynamic>{
-        'title': widget.title,
-        'pic': cover,
-      });
-    } else {
-      state.store.removeFavoriteRubbing(widget.rubbingId.toString());
+    try {
+      final cover = willAdd ? await _repo.coverById(widget.rubbingId) : '';
+      await state.toggleFavoriteRubbing(
+        widget.rubbingId,
+        title: widget.title,
+        pic: cover,
+      );
+      if (!mounted) return;
+      _showHint(willAdd ? '已收藏' : '已取消收藏');
+    } catch (_) {
+      if (mounted) _showHint('保存收藏失败，请重试');
     }
-    state.toggleFavorite(id);
-    _showHint(willAdd ? '已收藏' : '已取消收藏');
-    setState(() {});
   }
 
   @override
@@ -708,10 +806,15 @@ class _RubbingBrowsePageState extends State<RubbingBrowsePage> {
                 // 收藏按钮（从三点菜单移出，放 AppBar）
                 IconButton(
                   icon: Icon(
-                    context.watch<AppState>().isFavorite('rubbing:${widget.rubbingId}')
+                    context.watch<AppState>().isFavorite(
+                          'rubbing:${widget.rubbingId}',
+                        )
                         ? Icons.star
                         : Icons.star_border,
-                    color: context.watch<AppState>().isFavorite('rubbing:${widget.rubbingId}')
+                    color:
+                        context.watch<AppState>().isFavorite(
+                          'rubbing:${widget.rubbingId}',
+                        )
                         ? AppTheme.goldDark
                         : null,
                   ),
@@ -738,7 +841,7 @@ class _RubbingBrowsePageState extends State<RubbingBrowsePage> {
         index: _view == 1 ? 1 : 0,
         children: <Widget>[
           _wholeImageView(),
-          if (_all.isEmpty) const LoadingIndicator() else _wordGridView(),
+          if (_all.isEmpty) const AppLoadingIndicator() else _wordGridView(),
         ],
       ),
       bottomNavigationBar: _bottomBar(),
@@ -748,8 +851,9 @@ class _RubbingBrowsePageState extends State<RubbingBrowsePage> {
   /// Official-style word browser: search, expandable radical/structure rows,
   /// and a responsive five-column grid on a phone.
   Widget _wordGridView() {
-    var matches = _all.where((w) =>
-        _wordQuery.isEmpty || w.word.contains(_wordQuery)).toList();
+    var matches = _all
+        .where((w) => _wordQuery.isEmpty || w.word.contains(_wordQuery))
+        .toList();
     if (_wordSort == 'pinyin') {
       // Characters without pinyin keep their original relative order at the end.
       final indexed = <(int, WordItem)>[
@@ -803,25 +907,29 @@ class _RubbingBrowsePageState extends State<RubbingBrowsePage> {
               _filterChip('部首', '', Icons.list, () async {
                 final picked = await _pickFromList('选择部首', _radicals);
                 if (picked != null && mounted) {
-                  Navigator.of(context).push(MaterialPageRoute<void>(
-                    builder: (_) => SingleListPage(
-                      title: '部首「$picked」',
-                      radical: picked,
-                      repo: _repo,
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => SingleListPage(
+                        title: '部首「$picked」',
+                        radical: picked,
+                        repo: _repo,
+                      ),
                     ),
-                  ));
+                  );
                 }
               }),
               _filterChip('结构', '', Icons.account_tree_outlined, () async {
                 final picked = await _pickFromList('选择结构', _structures);
                 if (picked != null && mounted) {
-                  Navigator.of(context).push(MaterialPageRoute<void>(
-                    builder: (_) => SingleListPage(
-                      title: '结构「$picked」',
-                      structure: picked,
-                      repo: _repo,
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => SingleListPage(
+                        title: '结构「$picked」',
+                        structure: picked,
+                        repo: _repo,
+                      ),
                     ),
-                  ));
+                  );
                 }
               }),
             ],
@@ -842,41 +950,50 @@ class _RubbingBrowsePageState extends State<RubbingBrowsePage> {
         Expanded(
           child: matches.isEmpty
               ? const Center(child: Text('本帖没有匹配的单字'))
-              : LayoutBuilder(builder: (context, constraints) {
-                  final count = (constraints.maxWidth / 86).floor().clamp(4, 10);
-                  return GridView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: count,
-                      mainAxisExtent: 108,
-                      crossAxisSpacing: 8,
-                      mainAxisSpacing: 10,
-                    ),
-                    itemCount: matches.length,
-                    itemBuilder: (context, index) {
-                      final w = matches[index];
-                      return InkWell(
-                        onTap: () => _openWordById(w.wid),
-                        child: Column(
-                          children: <Widget>[
-                            Expanded(
-                              child: RubbingImage(
-                                url: w.pic,
-                                radius: 4,
-                                fit: BoxFit.cover,
+              : LayoutBuilder(
+                  builder: (context, constraints) {
+                    final count = (constraints.maxWidth / 86).floor().clamp(
+                      4,
+                      10,
+                    );
+                    return GridView.builder(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: count,
+                        mainAxisExtent: 108,
+                        crossAxisSpacing: 8,
+                        mainAxisSpacing: 10,
+                      ),
+                      itemCount: matches.length,
+                      itemBuilder: (context, index) {
+                        final w = matches[index];
+                        return InkWell(
+                          onTap: () => _openWordById(w.wid),
+                          child: Column(
+                            children: <Widget>[
+                              Expanded(
+                                child: RubbingImage(
+                                  url: w.pic,
+                                  radius: 4,
+                                  fit: BoxFit.cover,
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 5),
-                            Text('${_all.indexOf(w) + 1} ${w.word}',
+                              const SizedBox(height: 5),
+                              Text(
+                                '${_all.indexOf(w) + 1} ${w.word}',
                                 maxLines: 1,
                                 style: const TextStyle(
-                                    fontSize: 12, color: AppTheme.ink)),
-                          ],
-                        ),
-                      );
-                    },
-                  );
-                }),
+                                  fontSize: 12,
+                                  color: AppTheme.ink,
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    );
+                  },
+                ),
         ),
       ],
     );
@@ -892,16 +1009,34 @@ class _RubbingBrowsePageState extends State<RubbingBrowsePage> {
           return;
         }
         setState(() => _wordSort = mode);
+        if (mode == 'pinyin' && _pinyin.isEmpty && _all.isNotEmpty) {
+          _repo
+              .pinyinFor(_all.map((word) => word.word))
+              .then((map) {
+                if (mounted && _wordSort == 'pinyin') {
+                  setState(() => _pinyin = map);
+                }
+              })
+              .catchError((_) {});
+        }
       },
-      child: Text(label,
-          style: TextStyle(
-              fontSize: 14,
-              color: active ? AppTheme.goldDark : AppTheme.inkLight,
-              fontWeight: active ? FontWeight.w600 : FontWeight.normal)),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 14,
+          color: active ? AppTheme.goldDark : AppTheme.inkLight,
+          fontWeight: active ? FontWeight.w600 : FontWeight.normal,
+        ),
+      ),
     );
   }
 
-  Widget _filterChip(String label, String value, IconData icon, VoidCallback onTap) {
+  Widget _filterChip(
+    String label,
+    String value,
+    IconData icon,
+    VoidCallback onTap,
+  ) {
     return ActionChip(
       avatar: Icon(icon, size: 16, color: AppTheme.inkLight),
       label: Text(value.isEmpty ? label : '$label：$value'),
@@ -923,15 +1058,23 @@ class _RubbingBrowsePageState extends State<RubbingBrowsePage> {
           children: <Widget>[
             Padding(
               padding: const EdgeInsets.all(12),
-              child: Text(title,
-                  style: const TextStyle(
-                      fontSize: 15, fontWeight: FontWeight.w700, color: AppTheme.ink)),
+              child: Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: AppTheme.ink,
+                ),
+              ),
             ),
             Flexible(
               child: values.isEmpty
                   ? const Padding(
                       padding: EdgeInsets.all(24),
-                      child: Text('暂无数据', style: TextStyle(color: AppTheme.inkLight)),
+                      child: Text(
+                        '暂无数据',
+                        style: TextStyle(color: AppTheme.inkLight),
+                      ),
                     )
                   : ListView.builder(
                       shrinkWrap: true,
@@ -955,12 +1098,12 @@ class _RubbingBrowsePageState extends State<RubbingBrowsePage> {
     // get no transcription tab at all — following the rule: 有什么放什么.
     final hasTranscription = _coords.isNotEmpty;
     final hasWordsTab = hasWords;
-    final tabs = <int>[0, if (hasWordsTab) 1, 2, 3];
+    final tabs = <int>[0, if (hasWordsTab) 1, if (hasTranscription) 2, 3];
     // Selected index maps _view (0 whole, 1 words) onto the visible tabs.
     final selected = tabs.indexOf(_view == 1 && hasWordsTab ? 1 : 0);
-    return BottomNavigationBar(
-      currentIndex: selected < 0 ? 0 : selected,
-      onTap: (index) {
+    return NavigationBar(
+      selectedIndex: selected < 0 ? 0 : selected,
+      onDestinationSelected: (index) {
         final tab = tabs[index];
         switch (tab) {
           case 0:
@@ -974,24 +1117,25 @@ class _RubbingBrowsePageState extends State<RubbingBrowsePage> {
             _showCatalog(_pages);
         }
       },
-      selectedItemColor: AppTheme.goldDark,
-      unselectedItemColor: AppTheme.inkLight,
-      type: BottomNavigationBarType.fixed,
-      items: <BottomNavigationBarItem>[
-        const BottomNavigationBarItem(icon: Icon(Icons.auto_stories), label: '整帖'),
+      destinations: <NavigationDestination>[
+        const NavigationDestination(
+          icon: Icon(Icons.auto_stories),
+          label: '整帖',
+        ),
         if (hasWordsTab)
-          const BottomNavigationBarItem(icon: Icon(Icons.grid_view), label: '单字'),
+          const NavigationDestination(icon: Icon(Icons.grid_view), label: '单字'),
         if (hasTranscription)
-          BottomNavigationBarItem(
-            icon: Icon(_showAnnotations ? Icons.notes : Icons.notes_outlined,
-                color: _showAnnotations ? AppTheme.seal : null),
+          NavigationDestination(
+            icon: Icon(
+              _showAnnotations ? Icons.notes : Icons.notes_outlined,
+              color: _showAnnotations ? AppTheme.seal : null,
+            ),
             label: '释文',
           ),
-        const BottomNavigationBarItem(icon: Icon(Icons.list_alt), label: '目录'),
+        const NavigationDestination(icon: Icon(Icons.list_alt), label: '目录'),
       ],
     );
   }
-
 
   /// 整帖长卷（InteractiveViewer）：加载完成后一次性淡入；
   /// 页图懒渲染，仅可视区附近页构建真实内容，防 fd/内存泄漏。
@@ -1000,10 +1144,15 @@ class _RubbingBrowsePageState extends State<RubbingBrowsePage> {
       future: _pagesFuture,
       builder: (context, snap) {
         if (!_ready || snap.connectionState == ConnectionState.waiting) {
-          return const ColoredBox(color: Color(0xFFF7F5F0), child: LoadingIndicator());
+          return const ColoredBox(
+            color: Color(0xFFF7F5F0),
+            child: AppLoadingIndicator(),
+          );
         }
         if (snap.hasError || !snap.hasData || snap.data!.isEmpty) {
-          return const Center(child: Text('暂无整帖图', style: TextStyle(color: AppTheme.inkLight)));
+          return const Center(
+            child: Text('暂无整帖图', style: TextStyle(color: AppTheme.inkLight)),
+          );
         }
         final pages = snap.data!;
         return LayoutBuilder(
@@ -1053,13 +1202,20 @@ class _RubbingBrowsePageState extends State<RubbingBrowsePage> {
                 },
                 child: ValueListenableBuilder<int>(
                   valueListenable: _stripVersion,
-                  builder: (context, _, __) => SizedBox(
+                  builder: (context, _, _) => SizedBox(
                     width: total,
                     height: height,
                     child: Row(
                       children: <Widget>[
                         for (var i = 0; i < ordered.length; i++)
-                          _pageSlot(ordered[i], pages.indexOf(ordered[i]), height, i),
+                          _pageSlot(
+                            ordered[i],
+                            pages.indexOf(ordered[i]),
+                            height,
+                            i,
+                            _lastFirst,
+                            _lastLast,
+                          ),
                       ],
                     ),
                   ),
@@ -1074,10 +1230,18 @@ class _RubbingBrowsePageState extends State<RubbingBrowsePage> {
 
   /// Build a real page only when it is near the viewport; otherwise a cheap
   /// colored placeholder that preserves layout (prevents fd exhaustion).
-  Widget _pageSlot(RubbingPageImage p, int index, double height, int orderedIndex) {
+  Widget _pageSlot(
+    RubbingPageImage p,
+    int index,
+    double height,
+    int orderedIndex,
+    int first,
+    int last,
+  ) {
     final width = height * (p.high == 0 ? 1.0 : p.wide / p.high);
-    final (first, last) = _visiblePageRange(_orderedPages);
-    if (orderedIndex < first || orderedIndex > last) {
+    final effectiveFirst = first < 0 ? 0 : first;
+    final effectiveLast = last < 0 ? _orderedPages.length - 1 : last;
+    if (orderedIndex < effectiveFirst || orderedIndex > effectiveLast) {
       return SizedBox(
         width: width,
         height: height,
@@ -1100,8 +1264,12 @@ class _RubbingBrowsePageState extends State<RubbingBrowsePage> {
           Image.network(
             p.pic,
             fit: BoxFit.fill,
-            errorBuilder: (_, __, ___) => const Center(
-              child: Icon(Icons.broken_image, size: 48, color: AppTheme.inkLight),
+            errorBuilder: (_, _, _) => const Center(
+              child: Icon(
+                Icons.broken_image,
+                size: 48,
+                color: AppTheme.inkLight,
+              ),
             ),
           ),
           for (final w in words)
@@ -1143,8 +1311,10 @@ class _RubbingBrowsePageState extends State<RubbingBrowsePage> {
                         shape: BoxShape.circle,
                       ),
                       child: FittedBox(
-                        child: Text(w.name,
-                            style: const TextStyle(color: Colors.white)),
+                        child: Text(
+                          w.name,
+                          style: const TextStyle(color: Colors.white),
+                        ),
                       ),
                     ),
                   ),
@@ -1164,9 +1334,12 @@ class _FadeOnce extends StatefulWidget {
   State<_FadeOnce> createState() => _FadeOnceState();
 }
 
-class _FadeOnceState extends State<_FadeOnce> with SingleTickerProviderStateMixin {
-  late final AnimationController _c =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 400))..forward();
+class _FadeOnceState extends State<_FadeOnce>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 400),
+  )..forward();
 
   @override
   void dispose() {

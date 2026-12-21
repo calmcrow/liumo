@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+
 import '../core/app_state.dart';
 import '../core/remote_api.dart';
 import '../core/theme.dart';
@@ -22,7 +23,11 @@ class AllVideosPage extends StatelessWidget {
         future: videos,
         builder: (list) => list.isEmpty
             ? const Center(
-                child: Text('暂无示范视频', style: TextStyle(color: AppTheme.inkLight)))
+                child: Text(
+                  '暂无示范视频',
+                  style: TextStyle(color: AppTheme.inkLight),
+                ),
+              )
             : GridView.builder(
                 padding: const EdgeInsets.all(16),
                 gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
@@ -46,26 +51,39 @@ class AllVideosPage extends StatelessWidget {
                               ClipRRect(
                                 borderRadius: BorderRadius.circular(10),
                                 child: RubbingImage(
-                                    url: ApiClient.imageUrl(v.pic), radius: 10),
+                                  url: ApiClient.imageUrl(v.pic),
+                                  radius: 10,
+                                ),
                               ),
                               const Center(
-                                child: Icon(Icons.play_circle_fill,
-                                    color: Colors.white70, size: 44),
+                                child: Icon(
+                                  Icons.play_circle_fill,
+                                  color: Colors.white70,
+                                  size: 44,
+                                ),
                               ),
                             ],
                           ),
                         ),
                         const SizedBox(height: 6),
-                        Text(v.title.isEmpty ? v.name : v.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                                fontSize: 13, color: AppTheme.ink)),
-                        Text(v.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                                fontSize: 11, color: AppTheme.inkLight)),
+                        Text(
+                          v.title.isEmpty ? v.name : v.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: AppTheme.ink,
+                          ),
+                        ),
+                        Text(
+                          v.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: AppTheme.inkLight,
+                          ),
+                        ),
                       ],
                     ),
                   );
@@ -79,27 +97,31 @@ class AllVideosPage extends StatelessWidget {
     showDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => const Center(child: LoadingIndicator()),
+      builder: (_) => const Center(child: AppLoadingIndicator()),
     );
     try {
       final repo = context.read<AppState>().repo;
-      final words = await repo.words(v.rubbingId).catchError((_) => <WordItem>[]);
+      final words = await repo
+          .words(v.rubbingId)
+          .catchError((_) => <WordItem>[]);
       if (!context.mounted) return;
       Navigator.of(context).pop();
       if (words.isEmpty) return;
       final w = words.first;
-      Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => WordDetailPage(
-          word: w.word,
-          hdPic: w.hdPic,
-          emptyPic: w.emptyPic,
-          repo: repo,
-          rubbingId: v.rubbingId.toString(),
-          wordsId: w.wid.toString(),
-          allWords: words,
-          rubbingTitle: v.name,
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => WordDetailPage(
+            word: w.word,
+            hdPic: w.hdPic,
+            emptyPic: w.emptyPic,
+            repo: repo,
+            rubbingId: v.rubbingId.toString(),
+            wordsId: w.wid.toString(),
+            allWords: words,
+            rubbingTitle: v.name,
+          ),
         ),
-      ));
+      );
     } catch (_) {
       if (!context.mounted) return;
       Navigator.of(context).pop();

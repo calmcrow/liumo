@@ -4,17 +4,15 @@
 
 | 组件 | 用途 | 许可证 | 链接 |
 |---|---|---|---|
-| Flutter SDK / Material / Cupertino | UI 框架与基础组件 | BSD-3-Clause | https://flutter.dev |
-| cupertino_icons | iOS 风格图标 | BSD-3-Clause | https://pub.dev/packages/cupertino_icons |
+| Flutter SDK | 跨平台运行时与基础组件 | BSD-3-Clause | https://flutter.dev |
+| material_ui | Material 3 UI 组件 | BSD-3-Clause | https://pub.dev/packages/material_ui |
 | http | HTTP 请求 | BSD-3-Clause | https://pub.dev/packages/http |
 | crypto | MD5（公共参数） | BSD-3-Clause | https://pub.dev/packages/crypto |
-| cached_network_image | 网络图片缓存 | MIT | https://pub.dev/packages/cached_network_image |
-| flutter_svg | SVG 渲染（可选） | BSD-3-Clause | https://pub.dev/packages/flutter_svg |
-| provider | 状态管理 | BSD-3-Clause | https://pub.dev/packages/provider |
+| provider | 状态管理 | MIT | https://pub.dev/packages/provider |
 | shared_preferences | 本地键值存储 | BSD-3-Clause | https://pub.dev/packages/shared_preferences |
+| shared_preferences_android | Android 偏好存储后端 | BSD-3-Clause | https://pub.dev/packages/shared_preferences_android |
 | path_provider | 本地路径 | BSD-3-Clause | https://pub.dev/packages/path_provider |
 | video_player | 视频播放 | BSD-3-Clause | https://pub.dev/packages/video_player |
-| intl | 日期格式化 | BSD-3-Clause | https://pub.dev/packages/intl |
 | flutter_lints | 静态检查规则 | BSD-3-Clause | https://pub.dev/packages/flutter_lints |
 
 发布时请保留本文件并附各 package 的 LICENSE 副本（可从 pub.dev 对应页面或 `~/.pub-cache` 获取）。

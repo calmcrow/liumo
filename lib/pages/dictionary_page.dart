@@ -2,8 +2,9 @@
 
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+
 import '../core/app_state.dart';
 import '../core/theme.dart';
 import '../data/repository.dart';
@@ -16,7 +17,7 @@ import 'word_detail_page.dart';
 /// 字典搜索页：真实字搜索 + 本地历史 + 静态部首/结构索引 + 热搜。
 class DictionaryPage extends StatefulWidget {
   const DictionaryPage({super.key, this.initialQuery = '', Repository? repo})
-      : _repoOverride = repo;
+    : _repoOverride = repo;
 
   final String initialQuery;
   final Repository? _repoOverride;
@@ -79,9 +80,11 @@ class _DictionaryPageState extends State<DictionaryPage> {
     if (title == '书家名') {
       // 用书家名查其字例（bt/single/list 不支持书家；改用搜字接口没有书家字段）
       // 直接搜碑帖（搜索页支持 keyword）
-      Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => RubbingSearchPage(initialQuery: value),
-      ));
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => RubbingSearchPage(initialQuery: value),
+        ),
+      );
     } else {
       _search(value);
     }
@@ -125,54 +128,60 @@ class _DictionaryPageState extends State<DictionaryPage> {
   }
 
   Widget _searchBar() => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-        child: Row(
-          children: <Widget>[
-            Expanded(
-              child: TextField(
-                controller: _controller,
-                decoration: InputDecoration(
-                  hintText: '搜字、搜碑帖、搜书家',
-                  prefixIcon: const Icon(Icons.search, color: AppTheme.inkLight),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                  isDense: true,
-                ),
-                onChanged: _onSearchChanged,
-                onSubmitted: (_) {
-                  setState(() => _showSuggests = false);
-                  _search(_controller.text);
-                },
+    padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+    child: Row(
+      children: <Widget>[
+        Expanded(
+          child: TextField(
+            controller: _controller,
+            decoration: InputDecoration(
+              hintText: '搜字、搜碑帖、搜书家',
+              prefixIcon: const Icon(Icons.search, color: AppTheme.inkLight),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
               ),
+              isDense: true,
             ),
-            const SizedBox(width: 8),
-            ElevatedButton(
-              onPressed: () => _search(_controller.text),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.gold,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 18),
-              ),
-              child: const Text('搜索'),
-            ),
-          ],
+            onChanged: _onSearchChanged,
+            onSubmitted: (_) {
+              setState(() => _showSuggests = false);
+              _search(_controller.text);
+            },
+          ),
         ),
-      );
+        const SizedBox(width: 8),
+        ElevatedButton(
+          onPressed: () => _search(_controller.text),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppTheme.gold,
+            foregroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 18),
+          ),
+          child: const Text('搜索'),
+        ),
+      ],
+    ),
+  );
 
   /// 点字例进单字详情页（若该字有对应碑帖 id 可传）。
   void _openWordDetail(DictResult data) {
-    Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => WordDetailPage(
-        word: data.word.isEmpty ? _controller.text.trim() : data.word,
-        hdPic: data.images.isNotEmpty ? data.images.first : '',
-        repo: _repo,
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => WordDetailPage(
+          word: data.word.isEmpty ? _controller.text.trim() : data.word,
+          hdPic: data.images.isNotEmpty ? data.images.first : '',
+          repo: _repo,
+        ),
       ),
-    ));
+    );
   }
 
   /// 输入提示浮层：书家名 / 碑帖名两组。
   Widget _suggestPanel() {
     return Positioned(
-      top: 0, left: 16, right: 16,
+      top: 0,
+      left: 16,
+      right: 16,
       child: Material(
         elevation: 4,
         borderRadius: BorderRadius.circular(12),
@@ -182,24 +191,43 @@ class _DictionaryPageState extends State<DictionaryPage> {
           child: ListView(
             shrinkWrap: true,
             padding: const EdgeInsets.symmetric(vertical: 8),
-            children: _suggests.entries.expand((e) => <Widget>[
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-                child: Text(e.key,
-                    style: const TextStyle(
-                        fontSize: 12, color: AppTheme.goldDark)),
-              ),
-              ...e.value.map((v) => InkWell(
-                    onTap: () => _onSuggestTap(e.key, v),
-                    child: Padding(
+            children: _suggests.entries
+                .expand(
+                  (e) => <Widget>[
+                    Padding(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 8),
-                      child: Text(v,
-                          style: const TextStyle(
-                              fontSize: 14, color: AppTheme.ink)),
+                        horizontal: 14,
+                        vertical: 4,
+                      ),
+                      child: Text(
+                        e.key,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppTheme.goldDark,
+                        ),
+                      ),
                     ),
-                  )),
-            ]).toList(),
+                    ...e.value.map(
+                      (v) => InkWell(
+                        onTap: () => _onSuggestTap(e.key, v),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 8,
+                          ),
+                          child: Text(
+                            v,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              color: AppTheme.ink,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                )
+                .toList(),
           ),
         ),
       ),
@@ -215,16 +243,37 @@ class _DictionaryPageState extends State<DictionaryPage> {
           return ListView(
             padding: const EdgeInsets.all(16),
             children: <Widget>[
-              Text('${data.word}  ${data.pinyin}',
-                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: AppTheme.ink)),
+              Text(
+                '${data.word}  ${data.pinyin}',
+                style: const TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w700,
+                  color: AppTheme.ink,
+                ),
+              ),
               const SizedBox(height: 8),
               if (data.variant.isNotEmpty)
-                Text('异体：${data.variant}', style: const TextStyle(fontSize: 13, color: AppTheme.inkLight)),
+                Text(
+                  '异体：${data.variant}',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: AppTheme.inkLight,
+                  ),
+                ),
               const SizedBox(height: 8),
-              Text(data.explain.isEmpty ? '暂无释义' : data.explain,
-                  style: const TextStyle(fontSize: 15, color: AppTheme.ink, height: 1.6)),
+              Text(
+                data.explain.isEmpty ? '暂无释义' : data.explain,
+                style: const TextStyle(
+                  fontSize: 15,
+                  color: AppTheme.ink,
+                  height: 1.6,
+                ),
+              ),
               const SizedBox(height: 16),
-              const Text('各书体字例', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+              const Text(
+                '各书体字例',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+              ),
               const SizedBox(height: 8),
               GridView.builder(
                 shrinkWrap: true,
@@ -282,10 +331,17 @@ class _DictionaryPageState extends State<DictionaryPage> {
       children: <Widget>[
         Row(
           children: <Widget>[
-            const Text('搜索历史', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            const Text(
+              '搜索历史',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            ),
             const Spacer(),
             IconButton(
-              icon: const Icon(Icons.delete_outline, size: 18, color: AppTheme.inkLight),
+              icon: const Icon(
+                Icons.delete_outline,
+                size: 18,
+                color: AppTheme.inkLight,
+              ),
               onPressed: _clearHistory,
             ),
           ],
@@ -294,13 +350,15 @@ class _DictionaryPageState extends State<DictionaryPage> {
         Wrap(
           spacing: 8,
           children: _history
-              .map((h) => ActionChip(
-                    label: Text(h),
-                    onPressed: () {
-                      _controller.text = h;
-                      _search(h);
-                    },
-                  ))
+              .map(
+                (h) => ActionChip(
+                  label: Text(h),
+                  onPressed: () {
+                    _controller.text = h;
+                    _search(h);
+                  },
+                ),
+              )
               .toList(),
         ),
       ],
@@ -317,18 +375,32 @@ class _DictionaryPageState extends State<DictionaryPage> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            const Text('大家在搜', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            const Text(
+              '大家在搜',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            ),
             const SizedBox(height: 8),
             Wrap(
               spacing: 10,
               runSpacing: 6,
-              children: words.take(20).map((w) => InkWell(
-                onTap: () {
-                  _controller.text = w;
-                  _search(w);
-                },
-                child: Text(w, style: const TextStyle(fontSize: 15, color: AppTheme.ink)),
-              )).toList(),
+              children: words
+                  .take(20)
+                  .map(
+                    (w) => InkWell(
+                      onTap: () {
+                        _controller.text = w;
+                        _search(w);
+                      },
+                      child: Text(
+                        w,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          color: AppTheme.ink,
+                        ),
+                      ),
+                    ),
+                  )
+                  .toList(),
             ),
           ],
         );
@@ -344,7 +416,7 @@ class _DictionaryPageState extends State<DictionaryPage> {
         future: _repo.radicalNames(),
         builder: (context, snap) {
           if (snap.connectionState == ConnectionState.waiting) {
-            return const SizedBox(height: 200, child: LoadingIndicator());
+            return const SizedBox(height: 200, child: AppLoadingIndicator());
           }
           final names = snap.data ?? const <String>[];
           return SafeArea(
@@ -354,8 +426,14 @@ class _DictionaryPageState extends State<DictionaryPage> {
               children: <Widget>[
                 const Padding(
                   padding: EdgeInsets.all(12),
-                  child: Text('按部首查询',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.ink)),
+                  child: Text(
+                    '按部首查询',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.ink,
+                    ),
+                  ),
                 ),
                 Flexible(
                   child: SingleChildScrollView(
@@ -363,19 +441,28 @@ class _DictionaryPageState extends State<DictionaryPage> {
                     child: Wrap(
                       spacing: 6,
                       runSpacing: 6,
-                      children: names.map((n) => ActionChip(
-                        label: Text(n, style: const TextStyle(fontSize: 14)),
-                        onPressed: () {
-                          Navigator.pop(context);
-                          Navigator.of(context).push(MaterialPageRoute<void>(
-                            builder: (_) => SingleListPage(
-                              title: '部首「$n」',
-                              radical: n,
-                              repo: _repo,
+                      children: names
+                          .map(
+                            (n) => ActionChip(
+                              label: Text(
+                                n,
+                                style: const TextStyle(fontSize: 14),
+                              ),
+                              onPressed: () {
+                                Navigator.pop(context);
+                                Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => SingleListPage(
+                                      title: '部首「$n」',
+                                      radical: n,
+                                      repo: _repo,
+                                    ),
+                                  ),
+                                );
+                              },
                             ),
-                          ));
-                        },
-                      )).toList(),
+                          )
+                          .toList(),
                     ),
                   ),
                 ),
@@ -396,7 +483,7 @@ class _DictionaryPageState extends State<DictionaryPage> {
         future: _repo.structureNames(),
         builder: (context, snap) {
           if (snap.connectionState == ConnectionState.waiting) {
-            return const SizedBox(height: 200, child: LoadingIndicator());
+            return const SizedBox(height: 200, child: AppLoadingIndicator());
           }
           final names = snap.data ?? const <String>[];
           return SafeArea(
@@ -406,8 +493,14 @@ class _DictionaryPageState extends State<DictionaryPage> {
               children: <Widget>[
                 const Padding(
                   padding: EdgeInsets.all(12),
-                  child: Text('按结构查询',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.ink)),
+                  child: Text(
+                    '按结构查询',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.ink,
+                    ),
+                  ),
                 ),
                 Flexible(
                   child: SingleChildScrollView(
@@ -415,19 +508,28 @@ class _DictionaryPageState extends State<DictionaryPage> {
                     child: Wrap(
                       spacing: 6,
                       runSpacing: 6,
-                      children: names.map((n) => ActionChip(
-                        label: Text(n, style: const TextStyle(fontSize: 14)),
-                        onPressed: () {
-                          Navigator.pop(context);
-                          Navigator.of(context).push(MaterialPageRoute<void>(
-                            builder: (_) => SingleListPage(
-                              title: '结构「$n」',
-                              structure: n,
-                              repo: _repo,
+                      children: names
+                          .map(
+                            (n) => ActionChip(
+                              label: Text(
+                                n,
+                                style: const TextStyle(fontSize: 14),
+                              ),
+                              onPressed: () {
+                                Navigator.pop(context);
+                                Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => SingleListPage(
+                                      title: '结构「$n」',
+                                      structure: n,
+                                      repo: _repo,
+                                    ),
+                                  ),
+                                );
+                              },
                             ),
-                          ));
-                        },
-                      )).toList(),
+                          )
+                          .toList(),
                     ),
                   ),
                 ),

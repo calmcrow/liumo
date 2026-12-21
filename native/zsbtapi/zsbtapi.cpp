@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Obfuscated configuration store (C++26).
+// Obfuscated configuration store (C++20).
 //
-// All plaintext configuration is generated at build time into secrets.inc as
-// XOR-encrypted byte arrays; `strings` on any binary containing this TU
-// reveals none of the hosts, tokens or endpoint paths. The public surface is
-// two neutrally named functions: f0a1 (fetch) and f0b2 (release).
+// Configuration values are generated into secrets.inc as XOR-obfuscated byte
+// arrays. This only avoids embedding readable literals; the deterministic key
+// is present in the binary and static analysis can recover every value. Do
+// not treat this as protection for credentials or other secrets.
 //
 // Memory is fully automatic: the decrypted string lives in a std::string
 // owned by a per-call object; no manual allocation anywhere in this TU.
@@ -19,8 +19,7 @@
 namespace {
 
 // Build-time XOR key (itself an obfuscated byte sequence).
-constinit const std::array<std::uint8_t, ZSBT_KEY_SIZE> kKey{
-    ZSBT_XOR_KEY_AS_ARRAY};
+constexpr const auto &kKey = ZSBT_XOR_KEY_AS_ARRAY;
 
 // The encrypted table lives in secrets.inc (inline constexpr).
 
@@ -45,7 +44,7 @@ constinit const std::array<std::uint8_t, ZSBT_KEY_SIZE> kKey{
 /// -fvisibility=hidden, so this attribute is what keeps the FFI entry
 /// points discoverable by DynamicLibrary lookups.
 extern "C" __attribute__((visibility("default"))) const char *f0a1(std::int32_t id) noexcept {
-  static std::string slot;  // automatic ownership, no manual free needed
+  thread_local std::string slot;  // per-thread ownership; no manual free needed
   for (const SecretEntry &entry : kSecrets) {
     if (entry.id == id) {
       slot = decrypt(entry);

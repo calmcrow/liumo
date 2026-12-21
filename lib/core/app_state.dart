@@ -1,20 +1,28 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import 'package:flutter/foundation.dart';
+
 import '../core/remote_api.dart';
 import '../data/local_store.dart';
 import '../data/repository.dart';
 
 /// 全局依赖与状态（无账号）。
 class AppState extends ChangeNotifier {
-  AppState({required this.repo, required this.store});
+  AppState({required this.repo, required this.store}) {
+    _favorites.addAll(store.favorites());
+  }
 
-  late final Repository repo;
-  late final LocalStore store;
+  final Repository repo;
+  final LocalStore store;
 
   static Future<AppState> create() async {
     final api = ApiClient();
-    return AppState(repo: Repository(api), store: await LocalStore.create());
+    try {
+      return AppState(repo: Repository(api), store: await LocalStore.create());
+    } catch (_) {
+      api.dispose();
+      rethrow;
+    }
   }
 
   int _tab = 0;
@@ -28,18 +36,47 @@ class AppState extends ChangeNotifier {
   final Set<String> _favorites = <String>{};
   Set<String> get favorites => Set.unmodifiable(_favorites);
 
-  void loadFavorites() {
-    _favorites
-      ..clear()
-      ..addAll(store.favorites());
-    notifyListeners();
-  }
-
   Future<void> toggleFavorite(String id) async {
-    if (!_favorites.add(id)) _favorites.remove(id);
-    await store.toggleFavorite(id);
+    final wasFavorite = _favorites.contains(id);
+    if (wasFavorite) {
+      _favorites.remove(id);
+    } else {
+      _favorites.add(id);
+    }
     notifyListeners();
+    try {
+      await store.setFavorite(id, favorite: !wasFavorite);
+    } catch (_) {
+      if (wasFavorite) {
+        _favorites.add(id);
+      } else {
+        _favorites.remove(id);
+      }
+      notifyListeners();
+      rethrow;
+    }
   }
 
   bool isFavorite(String id) => _favorites.contains(id);
+
+  Future<void> toggleFavoriteRubbing(
+    int id, {
+    required String title,
+    required String pic,
+  }) async {
+    final key = 'rubbing:$id';
+    final favorite = !isFavorite(key);
+    await store.setFavoriteRubbing(id, <String, dynamic>{
+      'title': title,
+      'pic': pic,
+    }, favorite: favorite);
+    favorite ? _favorites.add(key) : _favorites.remove(key);
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    repo.dispose();
+    super.dispose();
+  }
 }

@@ -1,18 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+
 import 'core/app_state.dart';
 import 'core/theme.dart';
+import 'pages/about_page.dart';
 import 'pages/home_page.dart';
 import 'pages/stele_page.dart';
-import 'pages/about_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final state = await AppState.create();
-  state.loadFavorites();
-  runApp(ChangeNotifierProvider<AppState>.value(value: state, child: const ZsbtApp()));
+  runApp(
+    ChangeNotifierProvider<AppState>(
+      create: (_) => state,
+      child: const ZsbtApp(),
+    ),
+  );
 }
 
 class ZsbtApp extends StatelessWidget {
@@ -50,14 +55,23 @@ class MainShell extends StatelessWidget {
         final index = state.tab.clamp(0, _pages.length - 1);
         return Scaffold(
           body: IndexedStack(index: index, children: _pages),
-          bottomNavigationBar: BottomNavigationBar(
-            currentIndex: index,
-            onTap: (i) => state.tab = i,
-            items: const <BottomNavigationBarItem>[
-              BottomNavigationBarItem(icon: Icon(Icons.home_outlined), label: '首页'),
-              BottomNavigationBarItem(icon: Icon(Icons.grid_view_outlined), label: '集字'),
-              BottomNavigationBarItem(icon: Icon(Icons.menu_book_outlined), label: '碑帖'),
-              BottomNavigationBarItem(icon: Icon(Icons.translate), label: '字典'),
+          bottomNavigationBar: NavigationBar(
+            selectedIndex: index,
+            onDestinationSelected: (i) => state.tab = i,
+            destinations: const <NavigationDestination>[
+              NavigationDestination(
+                icon: Icon(Icons.home_outlined),
+                label: '首页',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.grid_view_outlined),
+                label: '集字',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.menu_book_outlined),
+                label: '碑帖',
+              ),
+              NavigationDestination(icon: Icon(Icons.translate), label: '字典'),
             ],
           ),
           appBar: AppBar(
@@ -78,7 +92,6 @@ class MainShell extends StatelessWidget {
   }
 }
 
-
 /// 占位页：功能未完成提示。
 class _ComingSoonPage extends StatelessWidget {
   const _ComingSoonPage(this.message);
@@ -92,7 +105,10 @@ class _ComingSoonPage extends StatelessWidget {
         children: <Widget>[
           const Icon(Icons.construction, size: 56, color: AppTheme.inkLight),
           const SizedBox(height: 16),
-          Text(message, style: const TextStyle(fontSize: 15, color: AppTheme.inkLight)),
+          Text(
+            message,
+            style: const TextStyle(fontSize: 15, color: AppTheme.inkLight),
+          ),
         ],
       ),
     );

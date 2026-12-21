@@ -5,16 +5,18 @@
 //   token = MD5(MD5(签名常量) + MD5(秒级时间戳))，两者均由 native 层提供。
 // 该 token 不是登录凭证；本项目不实现任何账号/会员逻辑。
 
+import 'dart:async';
 import 'dart:convert';
 
-import 'native_config.dart';
 import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 
+import 'native_config.dart';
+
 class ApiClient {
   ApiClient({http.Client? client, String? baseUrl})
-      : _client = client ?? http.Client(),
-        _baseUrl = baseUrl ?? defaultBaseUrl;
+    : _client = client ?? http.Client(),
+      _baseUrl = baseUrl ?? defaultBaseUrl;
 
   // Hosts and signing secret come only from the obfuscated native library.
   static String get defaultBaseUrl => NativeConfig.instance.baseUrl;
@@ -38,21 +40,29 @@ class ApiClient {
   }
 
   Map<String, String> _jsonHeaders() => const <String, String>{
-        'Content-Type': 'application/json',
-        'System': 'tablet',
-        'Connection': 'close',
-        'Accept-Encoding': 'identity',
-        'User-Agent': 'okhttp/3.12.0',
-      };
+    'Content-Type': 'application/json',
+    'System': 'tablet',
+    'Connection': 'close',
+    'Accept-Encoding': 'identity',
+    'User-Agent': 'okhttp/3.12.0',
+  };
+
+  Uri _endpointUri(String path) {
+    final base = baseUrl.endsWith('/') ? baseUrl : '$baseUrl/';
+    final relativePath = path.startsWith('/') ? path.substring(1) : path;
+    return Uri.parse(base).resolve(relativePath);
+  }
 
   /// POST JSON；返回已解包的 data 字段（失败抛 [ApiException]）。
   Future<dynamic> postData(String path, [Map<String, dynamic>? body]) async {
     return _withRetry(() async {
       final params = commonParams();
       body?.forEach((k, v) => params[k] = v.toString());
-      final uri = Uri.parse(baseUrl + path);
-      final resp = await _client.post(uri, headers: _jsonHeaders(), body: jsonEncode(params));
-      return _unwrap(resp.body);
+      final uri = _endpointUri(path);
+      final resp = await _client
+          .post(uri, headers: _jsonHeaders(), body: jsonEncode(params))
+          .timeout(const Duration(seconds: 20));
+      return _unwrap(resp);
     });
   }
 
@@ -61,9 +71,11 @@ class ApiClient {
     return _withRetry(() async {
       final params = commonParams();
       query?.forEach((k, v) => params[k] = v.toString());
-      final uri = Uri.parse(baseUrl + path).replace(queryParameters: params);
-      final resp = await _client.get(uri, headers: _jsonHeaders());
-      return _unwrap(resp.body);
+      final uri = _endpointUri(path).replace(queryParameters: params);
+      final resp = await _client
+          .get(uri, headers: _jsonHeaders())
+          .timeout(const Duration(seconds: 20));
+      return _unwrap(resp);
     });
   }
 
@@ -72,41 +84,50 @@ class ApiClient {
     return _withRetry(() async {
       final params = commonParams();
       fields.forEach((k, v) => params[k] = v);
-      final uri = Uri.parse(baseUrl + path);
-      final resp = await _client.post(
-        uri,
-        headers: const <String, String>{
-          'Content-Type': 'application/x-www-form-urlencoded',
-          'System': 'tablet',
-          'User-Agent': 'okhttp/3.12.0',
-        },
-        body: params,
-      );
-      return _unwrap(resp.body);
+      final uri = _endpointUri(path);
+      final resp = await _client
+          .post(
+            uri,
+            headers: const <String, String>{
+              'Content-Type': 'application/x-www-form-urlencoded',
+              'System': 'tablet',
+              'User-Agent': 'okhttp/3.12.0',
+            },
+            body: params,
+          )
+          .timeout(const Duration(seconds: 20));
+      return _unwrap(resp);
     });
   }
 
   /// 网络抖动自动重试：DNS 偶发失败（errno -11）、连接被断等情况
-  /// 重试 2 次、间隔 500ms，用户基本无感。
+  /// 最多重试 2 次，延迟逐步增加；业务错误不重试。
   Future<dynamic> _withRetry(Future<dynamic> Function() run) async {
-    Object? lastError;
     for (var attempt = 0; attempt < 3; attempt++) {
       try {
         return await run();
-      } catch (e) {
-        lastError = e;
-        // 业务错误（接口返回 status!=0）不需要重试
-        if (e is ApiException) rethrow;
-        if (attempt < 2) {
-          await Future<void>.delayed(const Duration(milliseconds: 500));
-        }
+      } on ApiException catch (error) {
+        if (!error.isRetryable || attempt == 2) rethrow;
+      } on http.ClientException {
+        if (attempt == 2) rethrow;
+      } on TimeoutException {
+        if (attempt == 2) rethrow;
+      }
+      if (attempt < 2) {
+        await Future<void>.delayed(Duration(milliseconds: 300 * (attempt + 1)));
       }
     }
-    throw lastError!;
+    throw StateError('Request retry loop exited unexpectedly');
   }
 
-  dynamic _unwrap(String body) {
-    final json = jsonDecode(body) as Map<String, dynamic>;
+  dynamic _unwrap(http.Response response) {
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw ApiException(
+        'HTTP ${response.statusCode}',
+        statusCode: response.statusCode,
+      );
+    }
+    final json = jsonDecode(response.body) as Map<String, dynamic>;
     if (json['status'] != 0) {
       throw ApiException(json['msg']?.toString() ?? '接口返回 ${json['status']}');
     }
@@ -117,18 +138,35 @@ class ApiClient {
   static String imageUrl(String? path, {String? domain}) {
     final s = ApiImage.encodeUrl(path);
     if (s.isEmpty) return '';
-    if (s.startsWith('http')) return s;
-    return (domain ?? cdn) + s;
+    final uri = Uri.tryParse(s);
+    if (uri != null && (uri.scheme == 'http' || uri.scheme == 'https')) {
+      return s;
+    }
+    return _joinUrl(domain ?? cdn, s);
+  }
+
+  static String _joinUrl(String base, String path) {
+    final normalizedBase = base.endsWith('/')
+        ? base.substring(0, base.length - 1)
+        : base;
+    final normalizedPath = path.startsWith('/') ? path.substring(1) : path;
+    return '$normalizedBase/$normalizedPath';
   }
 
   void dispose() => _client.close();
 
-  static String _md5(String input) => md5.convert(utf8.encode(input)).toString();
+  static String _md5(String input) =>
+      md5.convert(utf8.encode(input)).toString();
 }
 
 class ApiException implements Exception {
-  ApiException(this.message);
+  ApiException(this.message, {this.statusCode});
+
   final String message;
+  final int? statusCode;
+  bool get isRetryable =>
+      statusCode == 408 || statusCode == 429 || (statusCode ?? 0) >= 500;
+
   @override
   String toString() => message;
 }
@@ -139,8 +177,11 @@ class ApiImage {
   static String resolve(dynamic path, {String? domain}) {
     final s = encodeUrl(path);
     if (s.isEmpty) return '';
-    if (s.startsWith('http')) return s;
-    return (domain ?? cdn) + s;
+    final uri = Uri.tryParse(s);
+    if (uri != null && (uri.scheme == 'http' || uri.scheme == 'https')) {
+      return s;
+    }
+    return ApiClient._joinUrl(domain ?? cdn, s);
   }
 
   /// 对 URL 中的非 ASCII 字符做百分号编码（保留路径斜杠与 ? 之后的查询串）。

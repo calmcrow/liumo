@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../core/remote_api.dart';
 import '../core/theme.dart';
 
@@ -45,7 +46,7 @@ class RubbingImage extends StatelessWidget {
       fit: fit,
       cacheWidth: cacheW,
       cacheHeight: cacheH,
-      errorBuilder: (_, __, ___) => _placeholder(),
+      errorBuilder: (_, _, _) => _placeholder(),
     );
   }
 
@@ -59,35 +60,49 @@ class RubbingImage extends StatelessWidget {
   }
 
   Widget _placeholder() => Container(
-        color: const Color(0xFFEFEAE1),
-        alignment: Alignment.center,
-        child: const Icon(Icons.auto_stories, color: AppTheme.gold, size: 28),
-      );
+    color: const Color(0xFFEFEAE1),
+    alignment: Alignment.center,
+    child: const Icon(Icons.auto_stories, color: AppTheme.gold, size: 28),
+  );
 }
 
 /// 圆形书体/分类按钮（碑帖详情页的 学习/单字/示范）。
 class RoundAction extends StatelessWidget {
-  const RoundAction({super.key, required this.label, required this.onTap, this.enabled = true});
+  const RoundAction({
+    super.key,
+    required this.label,
+    required this.onTap,
+    this.enabled = true,
+  });
   final String label;
   final VoidCallback onTap;
   final bool enabled;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return InkResponse(
       onTap: enabled ? onTap : null,
-      child: Opacity(
-        opacity: enabled ? 1 : 0.45,
-        child: Container(
-          width: 62,
-          height: 62,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(color: AppTheme.gold.withOpacity(0.6)),
-            color: Colors.white,
+      borderRadius: BorderRadius.circular(31),
+      child: Semantics(
+        button: true,
+        enabled: enabled,
+        label: label,
+        child: Opacity(
+          opacity: enabled ? 1 : 0.45,
+          child: Container(
+            width: 62,
+            height: 62,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: AppTheme.gold.withValues(alpha: 0.6)),
+              color: Colors.white,
+            ),
+            child: Text(
+              label,
+              style: const TextStyle(fontSize: 15, color: AppTheme.ink),
+            ),
           ),
-          child: Text(label, style: const TextStyle(fontSize: 15, color: AppTheme.ink)),
         ),
       ),
     );
@@ -115,20 +130,33 @@ class AsyncView<T> extends StatelessWidget {
       builder: (context, snap) {
         if (future == null) return const Center(child: Text('暂无数据'));
         if (snap.connectionState == ConnectionState.waiting) {
-          return const LoadingIndicator();
+          return const AppLoadingIndicator();
         }
         if (snap.hasError) {
           return Center(
             child: Padding(
               padding: const EdgeInsets.all(24),
-              child: Column(mainAxisSize: MainAxisSize.min, children: <Widget>[
-                const Icon(Icons.cloud_off, size: 40, color: AppTheme.inkLight),
-                const SizedBox(height: 12),
-                Text('加载失败：${snap.error}', textAlign: TextAlign.center,
-                    style: const TextStyle(color: AppTheme.inkLight, fontSize: 13)),
-                if (onRetry != null)
-                  TextButton(onPressed: onRetry, child: const Text('重试')),
-              ]),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  const Icon(
+                    Icons.cloud_off,
+                    size: 40,
+                    color: AppTheme.inkLight,
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    '加载失败：${snap.error}',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: AppTheme.inkLight,
+                      fontSize: 13,
+                    ),
+                  ),
+                  if (onRetry != null)
+                    TextButton(onPressed: onRetry, child: const Text('重试')),
+                ],
+              ),
             ),
           );
         }
@@ -143,7 +171,12 @@ class AsyncView<T> extends StatelessWidget {
 
 /// 顶部书体/筛选 chips（横向可滚动）。
 class ChipRow extends StatelessWidget {
-  const ChipRow({super.key, required this.items, required this.selected, required this.onChanged});
+  const ChipRow({
+    super.key,
+    required this.items,
+    required this.selected,
+    required this.onChanged,
+  });
   final List<String> items;
   final String selected;
   final ValueChanged<String> onChanged;
@@ -156,7 +189,7 @@ class ChipRow extends StatelessWidget {
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 16),
         itemCount: items.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 10),
+        separatorBuilder: (_, _) => const SizedBox(width: 10),
         itemBuilder: (context, i) {
           final label = items[i];
           final active = label == selected;
@@ -164,10 +197,12 @@ class ChipRow extends StatelessWidget {
             label: Text(label),
             selected: active,
             onSelected: (_) => onChanged(label),
-            selectedColor: AppTheme.gold.withOpacity(0.25),
+            selectedColor: AppTheme.gold.withValues(alpha: 0.25),
             backgroundColor: Colors.white,
             side: BorderSide(color: Colors.grey.shade200),
-            labelStyle: TextStyle(color: active ? AppTheme.goldDark : AppTheme.ink),
+            labelStyle: TextStyle(
+              color: active ? AppTheme.goldDark : AppTheme.ink,
+            ),
           );
         },
       ),
@@ -179,8 +214,8 @@ class ChipRow extends StatelessWidget {
 String cdnImage(String? path) => ApiClient.imageUrl(path);
 
 /// 加载中占位：模仿原 App 的白底圆角小卡片 + 转圈（替换系统圆环 spinner）。
-class LoadingIndicator extends StatelessWidget {
-  const LoadingIndicator({super.key, this.size = 28});
+class AppLoadingIndicator extends StatelessWidget {
+  const AppLoadingIndicator({super.key, this.size = 28});
   final double size;
 
   @override
@@ -193,7 +228,11 @@ class LoadingIndicator extends StatelessWidget {
           color: Colors.white,
           borderRadius: BorderRadius.circular(14),
           boxShadow: const <BoxShadow>[
-            BoxShadow(color: Color(0x14000000), blurRadius: 12, offset: Offset(0, 2)),
+            BoxShadow(
+              color: Color(0x14000000),
+              blurRadius: 12,
+              offset: Offset(0, 2),
+            ),
           ],
         ),
         child: Column(
@@ -208,8 +247,10 @@ class LoadingIndicator extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 8),
-            const Text('正在加载中…',
-                style: TextStyle(fontSize: 12, color: Color(0xFF9C9188))),
+            const Text(
+              '正在加载中…',
+              style: TextStyle(fontSize: 12, color: Color(0xFF9C9188)),
+            ),
           ],
         ),
       ),
@@ -253,7 +294,7 @@ class FadeInNetworkImage extends StatelessWidget {
       },
       loadingBuilder: (context, child, progress) {
         if (progress == null) return child;
-        return const LoadingIndicator();
+        return const AppLoadingIndicator();
       },
       errorBuilder: errorBuilder,
     );

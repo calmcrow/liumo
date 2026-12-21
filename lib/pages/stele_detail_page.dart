@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import '../core/remote_api.dart';
+
 import '../core/app_state.dart';
+import '../core/remote_api.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
 import '../widgets/common.dart';
@@ -12,7 +13,11 @@ import 'word_detail_page.dart';
 /// 碑帖详情：封面 + 单字列表。收藏为本地。
 /// 单字列表用懒加载网格（划到哪加载到哪，不分页）。
 class SteleDetailPage extends StatefulWidget {
-  const SteleDetailPage({super.key, required this.rubbingId, required this.title});
+  const SteleDetailPage({
+    super.key,
+    required this.rubbingId,
+    required this.title,
+  });
   final int rubbingId;
   final String title;
 
@@ -38,21 +43,20 @@ class _SteleDetailPageState extends State<SteleDetailPage> {
   }
 
   /// 收藏/取消收藏：同时缓存碑帖标题与封面，供首页「我的碑帖」离线展示。
-  void _toggleFavorite() {
+  Future<void> _toggleFavorite() async {
     final state = context.read<AppState>();
-    final id = 'rubbing:${widget.rubbingId}';
-    final willAdd = !state.isFavorite(id);
-    if (willAdd) {
-      final title = _detailInfo?['title'] ?? widget.title;
-      final pic = _detailInfo?['pic'] ?? '';
-      state.store.saveFavoriteRubbing(widget.rubbingId.toString(), <String, dynamic>{
-        'title': title,
-        'pic': pic,
-      });
-    } else {
-      state.store.removeFavoriteRubbing(widget.rubbingId.toString());
+    try {
+      await state.toggleFavoriteRubbing(
+        widget.rubbingId,
+        title: _detailInfo?['title'] ?? widget.title,
+        pic: _detailInfo?['pic'] ?? '',
+      );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('保存收藏失败，请重试')));
+      }
     }
-    state.toggleFavorite(id);
   }
 
   Map<String, String>? _detailInfo;
@@ -70,23 +74,27 @@ class _SteleDetailPageState extends State<SteleDetailPage> {
   }
 
   void _openWord(WordItem word) {
-    Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => WordDetailPage(
-        word: word.word,
-        hdPic: word.hdPic,
-        emptyPic: word.emptyPic,
-        repo: context.read<AppState>().repo,
-        rubbingId: widget.rubbingId.toString(),
-        wordsId: word.wid.toString(),
-        rubbingTitle: widget.title,
-        allWords: _all,
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => WordDetailPage(
+          word: word.word,
+          hdPic: word.hdPic,
+          emptyPic: word.emptyPic,
+          repo: context.read<AppState>().repo,
+          rubbingId: widget.rubbingId.toString(),
+          wordsId: word.wid.toString(),
+          rubbingTitle: widget.title,
+          allWords: _all,
+        ),
       ),
-    ));
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final fav = context.watch<AppState>().isFavorite('rubbing:${widget.rubbingId}');
+    final fav = context.watch<AppState>().isFavorite(
+      'rubbing:${widget.rubbingId}',
+    );
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.title),
@@ -106,37 +114,61 @@ class _SteleDetailPageState extends State<SteleDetailPage> {
             onRetry: _retry,
             builder: (detail) {
               _detailInfo = <String, String>{
-                'title': detail.info.title.isEmpty ? widget.title : detail.info.title,
+                'title': detail.info.title.isEmpty
+                    ? widget.title
+                    : detail.info.title,
                 'pic': detail.info.pic,
               };
               return PaperCard(
-              child: Row(
-                children: <Widget>[
-                  RubbingImage(url: ApiClient.imageUrl(detail.info.pic), width: 96, height: 110),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text(detail.info.title,
-                            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppTheme.ink)),
-                        const SizedBox(height: 4),
-                        Text(detail.info.author.isEmpty ? '佚名' : detail.info.author,
-                            style: const TextStyle(fontSize: 14, color: AppTheme.inkLight)),
-                        if (detail.introduce.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 8),
-                            child: Text(detail.introduce,
+                child: Row(
+                  children: <Widget>[
+                    RubbingImage(
+                      url: ApiClient.imageUrl(detail.info.pic),
+                      width: 96,
+                      height: 110,
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            detail.info.title,
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                              color: AppTheme.ink,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            detail.info.author.isEmpty
+                                ? '佚名'
+                                : detail.info.author,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              color: AppTheme.inkLight,
+                            ),
+                          ),
+                          if (detail.introduce.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: Text(
+                                detail.introduce,
                                 maxLines: 3,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 12, color: AppTheme.inkLight)),
-                          ),
-                      ],
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: AppTheme.inkLight,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
-              ),
-            );
+                  ],
+                ),
+              );
             },
           ),
           const SectionTitle(title: '单字'),
@@ -178,10 +210,16 @@ class _SteleDetailPageState extends State<SteleDetailPage> {
                 if (w.pic.isNotEmpty)
                   RubbingImage(url: w.pic, width: 52, height: 52, radius: 6)
                 else
-                  const Icon(Icons.help_outline, color: AppTheme.inkLight, size: 40),
+                  const Icon(
+                    Icons.help_outline,
+                    color: AppTheme.inkLight,
+                    size: 40,
+                  ),
                 const SizedBox(height: 4),
-                Text(w.word.isEmpty ? '字' : w.word,
-                    style: const TextStyle(fontSize: 13, color: AppTheme.ink)),
+                Text(
+                  w.word.isEmpty ? '字' : w.word,
+                  style: const TextStyle(fontSize: 13, color: AppTheme.ink),
+                ),
               ],
             ),
           ),

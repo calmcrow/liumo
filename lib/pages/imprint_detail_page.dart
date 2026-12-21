@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+
 import '../core/app_state.dart';
 import '../core/remote_api.dart';
 import '../core/theme.dart';
@@ -12,7 +13,11 @@ import 'imprint_roll_page.dart';
 
 /// 印谱详情页：印谱简介 + 卷列表（每卷一张页图，点击全屏看图）。
 class ImprintDetailPage extends StatefulWidget {
-  const ImprintDetailPage({super.key, required this.imprintId, required this.title});
+  const ImprintDetailPage({
+    super.key,
+    required this.imprintId,
+    required this.title,
+  });
   final int imprintId;
   final String title;
 
@@ -49,12 +54,19 @@ class _ImprintDetailPageState extends State<ImprintDetailPage> {
             padding: const EdgeInsets.all(16),
             children: <Widget>[
               if (d.synopsis.isNotEmpty)
-                Text(d.synopsis,
-                    style: const TextStyle(
-                        fontSize: 13, color: AppTheme.inkLight, height: 1.7)),
+                Text(
+                  d.synopsis,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: AppTheme.inkLight,
+                    height: 1.7,
+                  ),
+                ),
               if (d.synopsis.isNotEmpty) const SizedBox(height: 16),
-              Text('共 ${d.rolls.length} 卷',
-                  style: const TextStyle(fontSize: 13, color: AppTheme.inkLight)),
+              Text(
+                '共 ${d.rolls.length} 卷',
+                style: const TextStyle(fontSize: 13, color: AppTheme.inkLight),
+              ),
               const SizedBox(height: 12),
               GridView.builder(
                 shrinkWrap: true,
@@ -69,25 +81,34 @@ class _ImprintDetailPageState extends State<ImprintDetailPage> {
                 itemBuilder: (context, i) {
                   final roll = d.rolls[i];
                   return InkWell(
-                    onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                      builder: (_) => ImprintRollPage(
-                        rollId: roll.id,
-                        title: roll.title,
-                        imprintTitle: d.title,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => ImprintRollPage(
+                          rollId: roll.id,
+                          title: roll.title,
+                          imprintTitle: d.title,
+                        ),
                       ),
-                    )),
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
                         Expanded(
                           child: RubbingImage(
-                              url: ApiClient.imageUrl(roll.cover), radius: 8),
+                            url: ApiClient.imageUrl(roll.cover),
+                            radius: 8,
+                          ),
                         ),
                         const SizedBox(height: 4),
-                        Text(roll.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 12, color: AppTheme.ink)),
+                        Text(
+                          roll.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppTheme.ink,
+                          ),
+                        ),
                       ],
                     ),
                   );
